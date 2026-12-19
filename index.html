@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Scratch PV Studio - AviUtl風 .sb3 エディタ</title>
+  <title>Scratch PV Studio v2 - AviUtl風 .sb3 エディタ</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -17,6 +17,7 @@
       --accent-blue: #4f8cff;
       --accent-red: #ff6b6b;
       --accent-green: #2ecc71;
+      --accent-yellow: #ffd166;
       --text-main: #e6e6ee;
       --text-muted: #9898a8;
     }
@@ -33,20 +34,13 @@
       display: flex;
       flex-direction: column;
     }
-    /* Custom Scrollbars */
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track { background: var(--bg-main); }
     ::-webkit-scrollbar-thumb { background: #454554; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #5a5a6e; }
 
-    .panel {
-      background-color: var(--bg-panel);
-      border: 1px solid var(--border-color);
-    }
-    .btn {
-      transition: all 0.12s ease;
-      cursor: pointer;
-    }
+    .panel { background-color: var(--bg-panel); border: 1px solid var(--border-color); }
+    .btn { transition: all 0.12s ease; cursor: pointer; }
     .btn:hover { filter: brightness(1.12); }
     .btn:active { transform: scale(0.97); }
     .input-dark {
@@ -60,10 +54,6 @@
     }
     .input-dark:focus { border-color: var(--accent-blue); }
 
-    /* Timeline specific */
-    .timeline-grid {
-      background-image: linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px);
-    }
     .clip-bar {
       position: absolute;
       height: 26px;
@@ -76,7 +66,7 @@
       font-weight: 600;
       color: #fff;
       cursor: grab;
-      overflow: hidden;
+      overflow: visible;
       white-space: nowrap;
       border: 1px solid rgba(255,255,255,0.2);
       box-shadow: 0 1px 3px rgba(0,0,0,0.4);
@@ -98,11 +88,39 @@
     .clip-handle:hover { background: rgba(255,255,255,0.5); }
     .clip-handle.left { left: 0; border-radius: 4px 0 0 4px; }
     .clip-handle.right { right: 0; border-radius: 0 4px 4px 0; }
-
-    /* Checkerboard for stage behind transparent items */
+    .kf-diamond {
+      position: absolute;
+      top: 50%;
+      width: 8px;
+      height: 8px;
+      margin-left: -4px;
+      margin-top: -4px;
+      background: #ffd166;
+      border: 1px solid #17171c;
+      transform: rotate(45deg);
+      pointer-events: none;
+      z-index: 5;
+      box-shadow: 0 0 4px rgba(0,0,0,0.6);
+    }
     .stage-bg {
       background-color: #111116;
       box-shadow: 0 10px 35px rgba(0,0,0,0.6);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 6px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #9898a8;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .tab-btn:hover { color: #e6e6ee; background: rgba(255,255,255,0.03); }
+    .tab-btn.active {
+      color: #4f8cff;
+      border-bottom-color: #4f8cff;
+      background: rgba(79,140,255,0.08);
     }
   </style>
 </head>
@@ -115,28 +133,28 @@
         <div class="w-7 h-7 rounded-md bg-gradient-to-br from-[#4f8cff] to-[#ff6b6b] flex items-center justify-center font-black text-white text-xs shadow">
           PV
         </div>
-        <span class="font-bold text-sm tracking-wide hidden sm:inline">Scratch PV Studio</span>
+        <span class="font-bold text-sm tracking-wide hidden sm:inline">Scratch PV Studio <span class="text-[10px] text-[#ffd166] font-mono">v2</span></span>
       </div>
       <input id="projectNameInput" type="text" value="pv_project"
-        class="input-dark w-32 sm:w-40 font-medium" title="プロジェクト名（.sb3ファイル名）" />
-      <span class="text-[11px] text-[#9898a8] bg-[#17171c] px-2 py-0.5 rounded border border-[#3a3a45]">
+        class="input-dark w-28 sm:w-36 font-medium" title="プロジェクト名（.sb3ファイル名）" />
+      <span class="text-[11px] text-[#9898a8] bg-[#17171c] px-2 py-0.5 rounded border border-[#3a3a45] hidden lg:inline">
         480×360 / 30fps
       </span>
     </div>
 
     <!-- Playback Controls -->
-    <div class="flex items-center gap-2">
-      <button id="btnToStart" class="btn bg-[#33333f] hover:bg-[#3f3f4e] text-white px-2.5 py-1 rounded text-xs" title="先頭に戻る">
-        ⏮
-      </button>
-      <button id="btnPlayPause" class="btn bg-[#4f8cff] text-white px-4 py-1 rounded text-xs font-bold flex items-center gap-1 shadow">
+    <div class="flex items-center gap-1.5">
+      <button id="btnUndo" class="btn bg-[#33333f] hover:bg-[#3f3f4e] text-[#ccc] px-2 py-1 rounded text-xs" title="元に戻す (Ctrl+Z)">↩</button>
+      <button id="btnRedo" class="btn bg-[#33333f] hover:bg-[#3f3f4e] text-[#ccc] px-2 py-1 rounded text-xs" title="やり直す (Ctrl+Y)">↪</button>
+      <button id="btnToStart" class="btn bg-[#33333f] hover:bg-[#3f3f4e] text-white px-2 py-1 rounded text-xs" title="先頭に戻る">⏮</button>
+      <button id="btnPlayPause" class="btn bg-[#4f8cff] text-white px-3.5 py-1 rounded text-xs font-bold flex items-center gap-1 shadow">
         <span id="playIcon">▶</span> <span id="playText">再生</span>
       </button>
-      <div class="bg-[#17171c] border border-[#3a3a45] rounded px-2.5 py-1 font-mono text-xs min-w-[110px] text-center">
+      <div class="bg-[#17171c] border border-[#3a3a45] rounded px-2 py-1 font-mono text-xs min-w-[100px] text-center">
         <span id="lblCurrentFrame" class="text-[#4f8cff] font-bold">0</span>
         <span class="text-[#666]"> / </span>
         <span id="lblTotalFrames">240</span>
-        <span class="text-[10px] text-[#888] ml-1">f</span>
+        <span class="text-[10px] text-[#888] ml-0.5">f</span>
       </div>
       <div class="hidden md:flex items-center gap-1 text-xs text-[#9898a8] ml-1">
         <span>総長:</span>
@@ -144,20 +162,19 @@
       </div>
     </div>
 
-    <!-- Export Button -->
-    <div class="flex items-center gap-2">
-      <span class="hidden sm:inline-flex items-center gap-1 text-[10px] text-[#2ecc71] bg-[#2ecc71]/10 border border-[#2ecc71]/30 px-2 py-1 rounded font-medium" title="sensing_timer によるズレ防止同期で書き出します">
-        <span class="w-1.5 h-1.5 rounded-full bg-[#2ecc71] animate-pulse"></span>
-        タイマー同期モード
-      </span>
-      <button id="btnSaveSmo3" class="btn bg-[#4f8cff] text-white font-bold px-3 py-1.5 rounded text-xs shadow-lg" title="編集データを.smo3形式で保存">.smo3 保存</button>
-      <button id="btnLoadSmo3" class="btn bg-[#353545] border border-[#55556a] text-white px-3 py-1.5 rounded text-xs" title=".smo3プロジェクトを開く">開く</button>
+    <!-- Export / Plugin / Project Buttons -->
+    <div class="flex items-center gap-1.5">
+      <button id="btnOpenPluginManager" class="btn bg-[#3b3154] border border-[#6e57a8] text-[#e2d4ff] font-bold px-2.5 py-1.5 rounded text-xs" title="カスタムスクリプト（プラグイン）管理">
+        🧩 拡張スクリプト
+      </button>
+      <button id="btnSaveSmo3" class="btn bg-[#4f8cff] text-white font-bold px-2.5 py-1.5 rounded text-xs shadow" title="編集データを.smo3形式で保存">.smo3保存</button>
+      <button id="btnLoadSmo3" class="btn bg-[#353545] border border-[#55556a] text-white px-2.5 py-1.5 rounded text-xs" title=".smo3プロジェクトを開く">開く</button>
       <input id="smo3FileInput" type="file" accept=".smo3,application/zip" class="hidden" />
-      <button id="btnExportSb3" class="btn bg-[#2ecc71] text-[#0d2b18] font-bold px-3.5 py-1.5 rounded text-xs flex items-center gap-1.5 shadow-lg">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <button id="btnExportSb3" class="btn bg-[#2ecc71] text-[#0d2b18] font-bold px-3 py-1.5 rounded text-xs flex items-center gap-1 shadow-lg">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
         </svg>
-        .sb3 エクスポート
+        .sb3書き出し
       </button>
     </div>
   </header>
@@ -207,29 +224,25 @@
         </div>
       </div>
 
-      <!-- Stage Background Color -->
       <div class="px-2.5 py-2 border-b border-[#3a3a45] flex items-center justify-between text-xs">
         <span class="text-[#9898a8]">ステージ背景色</span>
         <input id="stageBgColorInput" type="color" value="#12121a" class="w-7 h-5 rounded cursor-pointer bg-transparent border-0" />
       </div>
 
-      <!-- Object / Layer List -->
       <div class="p-2 text-[11px] font-bold text-[#9898a8] uppercase tracking-wider flex items-center justify-between border-b border-[#3a3a45]">
         <span>レイヤー一覧</span>
         <span id="layerCountBadge" class="bg-[#17171c] px-1.5 py-0.5 rounded text-[10px]">0</span>
       </div>
-      <div id="layerList" class="flex-1 overflow-y-auto p-1.5 space-y-1">
-        <!-- Populated by JS -->
-      </div>
+      <div id="layerList" class="flex-1 overflow-y-auto p-1.5 space-y-1"></div>
     </aside>
 
     <!-- CENTER PANE: 480x360 Preview Stage -->
     <main class="flex-1 bg-[#18181d] flex flex-col items-center justify-center p-3 overflow-hidden relative min-w-0">
-      <!-- Top mini toolbar -->
       <div class="w-full max-w-[640px] flex items-center justify-between mb-2 px-1">
         <div class="text-xs text-[#9898a8] flex items-center gap-2">
           <span>ステージプレビュー</span>
           <span class="font-mono text-[10px] bg-[#2a2a32] px-1.5 py-0.5 rounded text-[#ccc]">X: -240~240 / Y: -180~180</span>
+          <span id="cameraActiveBadge" class="hidden text-[10px] bg-[#ffd166]/20 text-[#ffd166] border border-[#ffd166]/40 px-1.5 py-0.5 rounded font-bold">🎥 カメラON</span>
         </div>
         <div class="flex items-center gap-2">
           <label class="flex items-center gap-1.5 text-xs text-[#ccc] cursor-pointer">
@@ -239,169 +252,268 @@
         </div>
       </div>
 
-      <!-- Canvas Container strictly 4:3 -->
       <div class="relative stage-bg rounded overflow-hidden border border-[#444454] flex items-center justify-center" style="width: min(100%, 640px); aspect-ratio: 480 / 360;">
         <canvas id="stageCanvas" width="480" height="360" class="w-full h-full block cursor-move"></canvas>
       </div>
 
-      <div class="mt-2 text-[11px] text-[#7c7c8e]">
-        ヒント: オブジェクトをドラッグすると座標を調整できます。動きを付ける場合は、インスペクターで開始値・終了値を設定してください。
+      <div class="mt-2 text-[11px] text-[#7c7c8e] text-center">
+        Space: 再生/停止 ｜ Ctrl+Z / Y: Undo/Redo ｜ Ctrl+C / V: コピー/貼付 ｜ 右パネルの「拡張スクリプト」から独自エフェクトを追加可能
       </div>
     </main>
 
-    <!-- RIGHT PANE: Inspector / Properties -->
-    <aside class="w-72 lg:w-80 panel border-t-0 border-r-0 border-b-0 flex flex-col shrink-0">
-      <div class="p-2.5 border-b border-[#3a3a45] flex items-center justify-between">
-        <span class="text-xs font-bold text-[#e6e6ee]">インスペクター</span>
-        <div id="inspectorActions" class="flex items-center gap-1 hidden">
-          <button id="btnLayerUp" class="btn bg-[#353545] px-1.5 py-0.5 rounded text-[11px]" title="前面へ">▲</button>
-          <button id="btnLayerDown" class="btn bg-[#353545] px-1.5 py-0.5 rounded text-[11px]" title="背面へ">▼</button>
-          <button id="btnDuplicate" class="btn bg-[#353545] px-1.5 py-0.5 rounded text-[11px]" title="複製">複製</button>
-          <button id="btnDelete" class="btn bg-[#ff6b6b]/20 text-[#ff6b6b] border border-[#ff6b6b]/40 px-1.5 py-0.5 rounded text-[11px]" title="削除">削除</button>
+    <!-- RIGHT PANE: Tabbed Inspector (Object / Effects / Camera) -->
+    <aside class="w-76 lg:w-84 w-80 panel border-t-0 border-r-0 border-b-0 flex flex-col shrink-0">
+      <!-- Tabs -->
+      <div class="flex border-b border-[#3a3a45] bg-[#23232b] shrink-0">
+        <button class="tab-btn active" data-tab="object">基本 / 中間点</button>
+        <button class="tab-btn" data-tab="effects">効果 / Scratch</button>
+        <button class="tab-btn" data-tab="camera">🎥 カメラ制御</button>
+      </div>
+
+      <!-- TAB 1: OBJECT & KEYFRAMES -->
+      <div id="tab-object" class="flex-1 flex flex-col overflow-hidden min-h-0">
+        <div class="p-2 border-b border-[#3a3a45] flex items-center justify-between shrink-0">
+          <span class="text-[11px] font-bold text-[#9898a8]">選択オブジェクト</span>
+          <div id="inspectorActions" class="flex items-center gap-1 hidden">
+            <button id="btnLayerUp" class="btn bg-[#353545] px-1.5 py-0.5 rounded text-[11px]" title="前面へ">▲</button>
+            <button id="btnLayerDown" class="btn bg-[#353545] px-1.5 py-0.5 rounded text-[11px]" title="背面へ">▼</button>
+            <button id="btnDuplicate" class="btn bg-[#353545] px-1.5 py-0.5 rounded text-[11px]" title="複製">複製</button>
+            <button id="btnDelete" class="btn bg-[#ff6b6b]/20 text-[#ff6b6b] border border-[#ff6b6b]/40 px-1.5 py-0.5 rounded text-[11px]" title="削除">削除</button>
+          </div>
+        </div>
+
+        <div id="inspectorEmpty" class="flex-1 flex items-center justify-center text-xs text-[#7c7c8e] p-4 text-center">
+          レイヤー一覧またはタイムラインから<br/>オブジェクトを選択してください
+        </div>
+
+        <div id="inspectorForm" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs hidden">
+          <div>
+            <label class="text-[11px] text-[#9898a8] block mb-1">オブジェクト名</label>
+            <input id="propName" type="text" class="input-dark w-full" />
+          </div>
+
+          <div class="bg-[#222229] p-2 rounded border border-[#3a3a45]">
+            <div class="text-[11px] font-bold text-[#9898a8] mb-1.5">表示範囲 (30fps基準)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] text-[#888]">開始</label>
+                <input id="propStartFrame" type="number" min="0" step="any" class="input-dark w-full" />
+              </div>
+              <div>
+                <label class="text-[10px] text-[#888]">終了</label>
+                <input id="propEndFrame" type="number" min="1" step="any" class="input-dark w-full" />
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-[#222229] p-2 rounded border border-[#3a3a45]">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-bold text-[#4f8cff]">イージング (Tween)</span>
+              <span id="easingBadge" class="text-[10px] bg-[#4f8cff]/20 text-[#4f8cff] px-1.5 py-0.5 rounded font-mono">0</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="propEasing" class="input-dark flex-1 text-[11px]"></select>
+              <svg id="easingPreviewSvg" width="54" height="38" viewBox="0 0 54 38" class="bg-[#17171c] rounded border border-[#3a3a45] shrink-0">
+                <line x1="6" y1="30" x2="48" y2="30" stroke="#333" stroke-width="1"/>
+                <line x1="6" y1="8" x2="48" y2="8" stroke="#333" stroke-width="1"/>
+                <path id="easingPreviewPath" d="" fill="none" stroke="#4f8cff" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Transform -->
+          <div class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2">
+            <div class="flex items-center justify-between text-[10px] text-[#9898a8] font-bold px-1">
+              <span>プロパティ</span>
+              <div class="flex gap-8 pr-3"><span>開始値</span><span>終了値</span></div>
+            </div>
+            <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
+              <span class="text-[11px] text-[#ccc]">X座標</span>
+              <input id="propXStart" type="number" class="input-dark w-full text-right" />
+              <input id="propXEnd" type="number" class="input-dark w-full text-right" />
+            </div>
+            <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
+              <span class="text-[11px] text-[#ccc]">Y座標</span>
+              <input id="propYStart" type="number" class="input-dark w-full text-right" />
+              <input id="propYEnd" type="number" class="input-dark w-full text-right" />
+            </div>
+            <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
+              <span class="text-[11px] text-[#ccc]">拡大率%</span>
+              <input id="propScaleStart" type="number" min="1" max="1000" class="input-dark w-full text-right" />
+              <input id="propScaleEnd" type="number" min="1" max="1000" class="input-dark w-full text-right" />
+            </div>
+            <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
+              <span class="text-[11px] text-[#ccc]">回転(°)</span>
+              <input id="propRotStart" type="number" class="input-dark w-full text-right" />
+              <input id="propRotEnd" type="number" class="input-dark w-full text-right" />
+            </div>
+            <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
+              <span class="text-[11px] text-[#ccc]">透明度%</span>
+              <input id="propGhostStart" type="number" min="0" max="100" class="input-dark w-full text-right" />
+              <input id="propGhostEnd" type="number" min="0" max="100" class="input-dark w-full text-right" />
+            </div>
+            <div class="pt-1 border-t border-[#3a3a45] flex items-center justify-between">
+              <span class="text-[11px] text-[#ccc]">左右反転 (EXO対応)</span>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input id="propFlipX" type="checkbox" class="accent-[#4f8cff]" />
+                <span class="text-[11px] text-[#9898a8]">反転する</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Keyframes / 中間点 -->
+          <div class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-[#ffd166]">◆ 中間点 (キーフレーム)</span>
+              <button id="btnAddKeyframe" class="btn bg-[#ffd166]/20 text-[#ffd166] border border-[#ffd166]/40 px-2 py-0.5 rounded text-[10px] font-bold">
+                + 現在fに追加
+              </button>
+            </div>
+            <div id="keyframeList" class="space-y-1.5 max-h-48 overflow-y-auto text-[11px]">
+              <div class="text-[10px] text-[#777] text-center py-1">中間点はありません</div>
+            </div>
+          </div>
+
+          <!-- Text specific -->
+          <div id="groupText" class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2 hidden">
+            <div class="text-[11px] font-bold text-[#9898a8]">テキスト設定</div>
+            <textarea id="propTextContent" rows="2" class="input-dark w-full resize-none"></textarea>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] text-[#888] block">文字色</label>
+                <input id="propTextColor" type="color" class="w-full h-6 rounded cursor-pointer bg-transparent border-0" />
+              </div>
+              <div>
+                <label class="text-[10px] text-[#888] block">サイズ (px)</label>
+                <input id="propFontSize" type="number" min="8" max="200" class="input-dark w-full" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Shape specific -->
+          <div id="groupShape" class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2 hidden">
+            <div class="text-[11px] font-bold text-[#9898a8]">図形設定</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] text-[#888] block">塗りつぶし色</label>
+                <input id="propShapeColor" type="color" class="w-full h-6 rounded cursor-pointer bg-transparent border-0" />
+              </div>
+              <div>
+                <label class="text-[10px] text-[#888] block">基本サイズ (px)</label>
+                <input id="propShapeSize" type="number" min="10" max="400" class="input-dark w-full" />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div id="inspectorEmpty" class="flex-1 flex items-center justify-center text-xs text-[#7c7c8e] p-4 text-center">
-        レイヤー一覧またはタイムラインから<br/>オブジェクトを選択してください
+      <!-- TAB 2: EFFECTS (Built-in + Scratch Effects + Custom Plugin Effects) -->
+      <div id="tab-effects" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs hidden">
+        <div id="effectsEmpty" class="flex items-center justify-center h-40 text-xs text-[#7c7c8e] text-center">
+          オブジェクトを選択すると<br/>エフェクトを編集できます
+        </div>
+        <div id="effectsForm" class="space-y-3 hidden">
+          <!-- Built-in Animation Effects -->
+          <div class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2">
+            <div class="text-[11px] font-bold text-[#ffd166]">アニメーション効果</div>
+            <div id="builtinEffectsContainer" class="space-y-2"></div>
+          </div>
+
+          <!-- Scratch Looks Effects -->
+          <div class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2">
+            <div class="text-[11px] font-bold text-[#bb86fc] flex items-center justify-between">
+              <span>Scratch見た目効果</span>
+              <span class="text-[9px] text-[#9898a8] font-normal">.sb3標準ブロック</span>
+            </div>
+            <div id="scratchEffectsContainer" class="space-y-2"></div>
+          </div>
+
+          <!-- Plugin Custom Effects -->
+          <div id="pluginEffectsSection" class="bg-[#222229] p-2 rounded border border-[#6e57a8]/60 space-y-2 hidden">
+            <div class="text-[11px] font-bold text-[#c9b3ff] flex items-center justify-between">
+              <span>🧩 拡張スクリプト効果</span>
+            </div>
+            <div id="pluginEffectsContainer" class="space-y-2"></div>
+          </div>
+        </div>
       </div>
 
-      <div id="inspectorForm" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs hidden">
-        <!-- Basic Name & Type -->
-        <div>
-          <label class="text-[11px] text-[#9898a8] block mb-1">オブジェクト名</label>
-          <input id="propName" type="text" class="input-dark w-full" />
-        </div>
-
-        <!-- Timing -->
-        <div class="bg-[#222229] p-2 rounded border border-[#3a3a45]">
-          <div class="text-[11px] font-bold text-[#9898a8] mb-1.5">表示範囲 (30fps基準)</div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="text-[10px] text-[#888]">開始</label>
-              <input id="propStartFrame" type="number" min="0" step="any" class="input-dark w-full" />
-            </div>
-            <div>
-              <label class="text-[10px] text-[#888]">終了</label>
-              <input id="propEndFrame" type="number" min="1" step="any" class="input-dark w-full" />
-            </div>
-          </div>
-        </div>
-
-        <!-- Easing Preset + Curve Preview -->
-        <div class="bg-[#222229] p-2 rounded border border-[#3a3a45]">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[11px] font-bold text-[#4f8cff]">イージング (Tween)</span>
-            <span id="easingBadge" class="text-[10px] bg-[#4f8cff]/20 text-[#4f8cff] px-1.5 py-0.5 rounded font-mono">22</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <select id="propEasing" class="input-dark flex-1 text-[11px]">
-              <!-- Populated by JS -->
-            </select>
-            <svg id="easingPreviewSvg" width="54" height="38" viewBox="0 0 54 38" class="bg-[#17171c] rounded border border-[#3a3a45] shrink-0">
-              <line x1="6" y1="30" x2="48" y2="30" stroke="#333" stroke-width="1"/>
-              <line x1="6" y1="8" x2="48" y2="8" stroke="#333" stroke-width="1"/>
-              <path id="easingPreviewPath" d="" fill="none" stroke="#4f8cff" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-          </div>
-        </div>
-
-        <!-- Transform: X, Y, Scale, Rotate, Alpha -->
-        <div class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2">
-          <div class="flex items-center justify-between text-[10px] text-[#9898a8] font-bold px-1">
-            <span>プロパティ</span>
-            <div class="flex gap-8 pr-3"><span>開始値</span><span>終了値</span></div>
-          </div>
-          <!-- X -->
-          <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
-            <span class="text-[11px] text-[#ccc]">X座標</span>
-            <input id="propXStart" type="number" class="input-dark w-full text-right" />
-            <input id="propXEnd" type="number" class="input-dark w-full text-right" />
-          </div>
-          <!-- Y -->
-          <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
-            <span class="text-[11px] text-[#ccc]">Y座標</span>
-            <input id="propYStart" type="number" class="input-dark w-full text-right" />
-            <input id="propYEnd" type="number" class="input-dark w-full text-right" />
-          </div>
-          <!-- Scale -->
-          <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
-            <span class="text-[11px] text-[#ccc]">拡大率%</span>
-            <input id="propScaleStart" type="number" min="1" max="1000" class="input-dark w-full text-right" />
-            <input id="propScaleEnd" type="number" min="1" max="1000" class="input-dark w-full text-right" />
-          </div>
-          <!-- Rotation -->
-          <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
-            <span class="text-[11px] text-[#ccc]">回転(°)</span>
-            <input id="propRotStart" type="number" class="input-dark w-full text-right" />
-            <input id="propRotEnd" type="number" class="input-dark w-full text-right" />
-          </div>
-          <!-- Ghost / Transparency -->
-          <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
-            <span class="text-[11px] text-[#ccc]">透明度%</span>
-            <input id="propGhostStart" type="number" min="0" max="100" class="input-dark w-full text-right" />
-            <input id="propGhostEnd" type="number" min="0" max="100" class="input-dark w-full text-right" />
-          </div>
-          <!-- Flip X -->
-          <div class="pt-1 border-t border-[#3a3a45] flex items-center justify-between">
-            <span class="text-[11px] text-[#ccc]">左右反転 (EXO対応)</span>
-            <label class="flex items-center gap-1.5 cursor-pointer">
-              <input id="propFlipX" type="checkbox" class="accent-[#4f8cff]" />
-              <span class="text-[11px] text-[#9898a8]">反転する</span>
+      <!-- TAB 3: CAMERA CONTROL -->
+      <div id="tab-camera" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs hidden">
+        <div class="bg-[#222229] p-2.5 rounded border border-[#3a3a45] space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[12px] font-bold text-[#ffd166]">🎥 擬似2Dカメラ制御</span>
+            <label class="flex items-center gap-1.5 cursor-pointer text-[11px]">
+              <input id="camEnabled" type="checkbox" class="accent-[#ffd166]" />
+              <span>有効</span>
             </label>
           </div>
-        </div>
-
-        <!-- Text specific -->
-        <div id="groupText" class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2 hidden">
-          <div class="text-[11px] font-bold text-[#9898a8]">テキスト設定</div>
-          <textarea id="propTextContent" rows="2" class="input-dark w-full resize-none"></textarea>
+          <div class="text-[10px] text-[#9898a8] leading-relaxed">
+            全オブジェクトの座標・拡大率・角度を逆変換してベイクするため、Scratch上でもそのままズーム・パン・回転が動きます。
+          </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="text-[10px] text-[#888] block">文字色</label>
-              <input id="propTextColor" type="color" class="w-full h-6 rounded cursor-pointer bg-transparent border-0" />
+              <label class="text-[10px] text-[#888]">開始f</label>
+              <input id="camStartFrame" type="number" min="0" class="input-dark w-full text-right" />
             </div>
             <div>
-              <label class="text-[10px] text-[#888] block">サイズ (px)</label>
-              <input id="propFontSize" type="number" min="8" max="200" class="input-dark w-full" />
+              <label class="text-[10px] text-[#888]">終了f</label>
+              <input id="camEndFrame" type="number" min="1" class="input-dark w-full text-right" />
             </div>
           </div>
-        </div>
-
-        <!-- Shape specific -->
-        <div id="groupShape" class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2 hidden">
-          <div class="text-[11px] font-bold text-[#9898a8]">図形設定</div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="text-[10px] text-[#888] block">塗りつぶし色</label>
-              <input id="propShapeColor" type="color" class="w-full h-6 rounded cursor-pointer bg-transparent border-0" />
+          <div>
+            <label class="text-[10px] text-[#888]">イージング</label>
+            <select id="camEasing" class="input-dark w-full text-[11px]"></select>
+          </div>
+          <div class="space-y-2 pt-1 border-t border-[#3a3a45]">
+            <div class="flex items-center justify-between text-[10px] text-[#9898a8] font-bold px-1">
+              <span>カメラ値</span>
+              <div class="flex gap-8 pr-3"><span>開始</span><span>終了</span></div>
             </div>
-            <div>
-              <label class="text-[10px] text-[#888] block">基本サイズ (px)</label>
-              <input id="propShapeSize" type="number" min="10" max="400" class="input-dark w-full" />
+            <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
+              <span class="text-[11px] text-[#ccc]">X位置</span>
+              <input id="camXStart" type="number" class="input-dark w-full text-right" />
+              <input id="camXEnd" type="number" class="input-dark w-full text-right" />
+            </div>
+            <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
+              <span class="text-[11px] text-[#ccc]">Y位置</span>
+              <input id="camYStart" type="number" class="input-dark w-full text-right" />
+              <input id="camYEnd" type="number" class="input-dark w-full text-right" />
+            </div>
+            <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
+              <span class="text-[11px] text-[#ccc]">ズーム%</span>
+              <input id="camZoomStart" type="number" min="10" max="500" class="input-dark w-full text-right" />
+              <input id="camZoomEnd" type="number" min="10" max="500" class="input-dark w-full text-right" />
+            </div>
+            <div class="grid grid-cols-[58px_1fr_1fr] items-center gap-1.5">
+              <span class="text-[11px] text-[#ccc]">回転(°)</span>
+              <input id="camRotStart" type="number" class="input-dark w-full text-right" />
+              <input id="camRotEnd" type="number" class="input-dark w-full text-right" />
             </div>
           </div>
+          <button id="btnResetCamera" class="btn w-full bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-[#ccc] py-1.5 rounded text-[11px]">
+            カメラ値をリセット
+          </button>
         </div>
-
       </div>
     </aside>
   </div>
 
   <!-- BOTTOM PANE: TIMELINE -->
   <section class="h-56 lg:h-60 bg-[#222229] border-t border-[#3a3a45] flex flex-col shrink-0">
-    <!-- Timeline Header Bar -->
     <div class="h-8 bg-[#2a2a32] border-b border-[#3a3a45] px-3 flex items-center justify-between text-xs shrink-0">
       <div class="flex items-center gap-3">
         <span class="font-bold text-[#e6e6ee]">タイムライン</span>
-        <span class="hidden lg:inline text-[11px] text-[#9898a8]">ドラッグで移動 / 両端で伸縮</span>
+        <span class="hidden lg:inline text-[11px] text-[#9898a8]">ドラッグで移動 / 両端で伸縮 / ◆は中間点</span>
         <div class="flex items-center gap-1.5 bg-[#17171c] border border-[#3a3a45] rounded px-2 py-0.5">
           <label class="flex items-center gap-1 text-[11px] text-[#ffd166] cursor-pointer">
             <input id="chkBpmGrid" type="checkbox" checked class="accent-[#ffd166]" />
             BPM
           </label>
-          <input id="bpmInput" type="number" min="40" max="300" step="0.5" value="120" class="input-dark w-14 text-center py-0 text-[11px]" title="BPM（テンポ）" />
+          <input id="bpmInput" type="number" min="40" max="300" step="0.5" value="120" class="input-dark w-14 text-center py-0 text-[11px]" />
           <span class="text-[10px] text-[#888]">オフセット(f)</span>
-          <input id="bpmOffsetInput" type="number" step="1" value="0" class="input-dark w-12 text-center py-0 text-[11px]" title="開始フレームオフセット" />
-          <label class="flex items-center gap-1 text-[10px] text-[#ccc] cursor-pointer ml-1" title="クリップ移動・伸縮時にBPM拍へ吸着します">
+          <input id="bpmOffsetInput" type="number" step="1" value="0" class="input-dark w-12 text-center py-0 text-[11px]" />
+          <label class="flex items-center gap-1 text-[10px] text-[#ccc] cursor-pointer ml-1">
             <input id="chkBpmSnap" type="checkbox" class="accent-[#ffd166]" />
             スナップ
           </label>
@@ -415,36 +527,24 @@
       </div>
     </div>
 
-    <!-- Timeline Body -->
     <div class="flex-1 flex overflow-hidden min-h-0">
-      <!-- Layer headers column -->
       <div class="w-36 sm:w-44 bg-[#26262e] border-r border-[#3a3a45] flex flex-col shrink-0">
         <div class="h-6 border-b border-[#3a3a45] text-[10px] text-[#888] flex items-center px-2">
           レイヤー / 名前
         </div>
-        <div id="timelineHeaders" class="flex-1 overflow-y-hidden">
-          <!-- synced with timelineScroll -->
-        </div>
+        <div id="timelineHeaders" class="flex-1 overflow-y-hidden"></div>
       </div>
 
-      <!-- Scrollable Ruler + Tracks -->
       <div id="timelineScroll" class="flex-1 overflow-auto relative bg-[#1c1c22]">
         <div id="timelineInner" class="relative min-h-full">
-          <!-- Frame Ruler -->
           <div id="timelineRuler" class="h-6 bg-[#26262e] border-b border-[#3a3a45] sticky top-0 z-20 cursor-pointer relative">
             <canvas id="rulerCanvas" height="24" class="block"></canvas>
           </div>
-          <!-- Audio Waveform Row (shown when MP3 loaded) -->
           <div id="waveformRow" class="h-[32px] bg-[#191922] border-b border-[#3a3a45] relative hidden">
             <canvas id="waveformCanvas" height="32" class="block"></canvas>
           </div>
-          <!-- BPM Grid Overlay -->
           <canvas id="bpmGridCanvas" class="absolute top-6 left-0 pointer-events-none z-0"></canvas>
-          <!-- Tracks container -->
-          <div id="timelineTracks" class="relative z-10">
-            <!-- Populated by JS -->
-          </div>
-          <!-- Playhead line -->
+          <div id="timelineTracks" class="relative z-10"></div>
           <div id="playhead" class="absolute top-0 bottom-0 w-[2px] bg-[#ff6b6b] z-30 pointer-events-none">
             <div class="w-3 h-3 bg-[#ff6b6b] -ml-[5px] rotate-45 -mt-1.5 rounded-[1px]"></div>
           </div>
@@ -453,6 +553,54 @@
     </div>
   </section>
 
+  <!-- PLUGIN / CUSTOM SCRIPT MODAL -->
+  <div id="pluginModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
+    <div class="panel rounded-lg w-full max-w-2xl p-4 space-y-3 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-[#3a3a45] pb-2">
+        <div>
+          <div class="text-sm font-bold text-white">🧩 拡張スクリプト（プラグイン）管理</div>
+          <div class="text-[10px] text-[#9898a8]">`PVStudio.registerEffect(...)` や `PVStudio.registerEasing(...)` を使って独自機能を自由に追加できます</div>
+        </div>
+        <button id="btnClosePluginModal" class="text-[#9898a8] hover:text-white text-sm px-1">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-h-0 overflow-hidden">
+        <!-- Script Editor -->
+        <div class="flex flex-col space-y-2 min-h-0">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-[#c9b3ff]">スクリプトを貼り付けて登録</span>
+            <button id="btnInsertSamplePlugin" class="btn bg-[#353545] text-[10px] text-[#ffd166] px-2 py-0.5 rounded">サンプル読込</button>
+          </div>
+          <textarea id="pluginCodeEditor" class="input-dark w-full flex-1 font-mono text-[11px] leading-relaxed resize-none p-2" spellcheck="false" placeholder="// ここにPVStudioスクリプトを記述..."></textarea>
+          <div class="flex items-center justify-between gap-2">
+            <label class="btn bg-[#353545] border border-[#4a4a5e] text-white px-2.5 py-1 rounded text-[11px] cursor-pointer">
+              .jsファイルを読込
+              <input id="pluginFileInput" type="file" accept=".js,text/javascript" class="hidden" />
+            </label>
+            <button id="btnRunPluginCode" class="btn bg-[#4f8cff] text-white font-bold px-3.5 py-1 rounded text-xs">実行・登録</button>
+          </div>
+        </div>
+
+        <!-- Registered list & API cheat sheet -->
+        <div class="flex flex-col space-y-2 min-h-0 overflow-y-auto pr-1">
+          <div class="text-[11px] font-bold text-[#ccc]">登録済みの拡張スクリプト</div>
+          <div id="pluginList" class="space-y-1.5 text-[11px]"></div>
+          <div class="bg-[#17171c] border border-[#3a3a45] rounded p-2 text-[10px] text-[#9898a8] font-mono leading-relaxed">
+            <div class="text-[#ffd166] font-bold mb-1">APIクイックリファレンス:</div>
+            <div>PVStudio.registerEffect({</div>
+            <div class="pl-2">id: 'float', name: 'ふわふわ',</div>
+            <div class="pl-2">params: [{ key: 'amp', label: '幅', default: 15 }],</div>
+            <div class="pl-2">apply(st, ctx, params) {</div>
+            <div class="pl-4">st.y += Math.sin(ctx.localFrame * 0.15) * params.amp;</div>
+            <div class="pl-4">return st;</div>
+            <div class="pl-2">}</div>
+            <div>});</div>
+            <div class="mt-1 text-[#888]">// 同様に PVStudio.registerEasing({ id, name, fn }) も使用可能</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- EXO Target Image Selection Modal -->
   <div id="exoTargetModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50 p-4">
@@ -462,12 +610,10 @@
         <button id="btnCloseExoModal" class="text-[#9898a8] hover:text-white text-sm px-1">✕</button>
       </div>
       <div id="exoModalSummary" class="text-xs text-[#9898a8]"></div>
-
       <div class="space-y-2">
         <label class="text-[11px] font-bold text-[#ccc] block">読み込んだ画像レイヤーから選ぶ</label>
         <select id="exoExistingImageSelect" class="input-dark w-full text-xs py-1.5"></select>
       </div>
-
       <div class="pt-1">
         <label class="btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-2 px-3 rounded text-xs flex items-center justify-center gap-2 cursor-pointer">
           <span>🖼</span>
@@ -475,26 +621,70 @@
           <input id="exoNewImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" />
         </label>
       </div>
-
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-[#3a3a45]">
-        <button id="btnExoUseText" class="btn bg-[#353545] text-[#ccc] px-3 py-1.5 rounded text-xs">
-          画像なし（仮テキスト）
-        </button>
-        <button id="btnExoApplyExisting" class="btn bg-[#4f8cff] text-white font-bold px-4 py-1.5 rounded text-xs">
-          選択した画像で読み込む
-        </button>
+        <button id="btnExoUseText" class="btn bg-[#353545] text-[#ccc] px-3 py-1.5 rounded text-xs">画像なし（仮テキスト）</button>
+        <button id="btnExoApplyExisting" class="btn bg-[#4f8cff] text-white font-bold px-4 py-1.5 rounded text-xs">選択した画像で読み込む</button>
       </div>
     </div>
   </div>
 
-  <!-- Toast / Status Modal (no alert) -->
+  <!-- Toast -->
   <div id="toast" class="fixed bottom-6 right-6 bg-[#2ecc71] text-[#0b2615] font-bold text-xs px-4 py-2.5 rounded shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
     完了しました
   </div>
 
   <script>
     /*************************************************************************
-     * 1. EASING DEFINITIONS (Includes AviUtl favorites #22 OutExpo & #23 InOutExpo)
+     * 0. PLUGIN / SCRIPT EXTENSION API (window.PVStudio)
+     *************************************************************************/
+    const pluginRegistry = {
+      effects: new Map(),   // id -> { id, name, badge, params, apply(st, ctx, params) }
+      easings: new Map(),   // id -> { id, name, fn }
+      scripts: []           // [{ id, name, code, enabled }]
+    };
+
+    const PVStudio = {
+      version: '2.0',
+      registerEasing(def) {
+        if (!def || !def.id || typeof def.fn !== 'function') {
+          throw new Error('registerEasing には id と fn が必要です');
+        }
+        const item = { id: String(def.id), name: def.name || def.id, fn: def.fn };
+        pluginRegistry.easings.set(item.id, item);
+        if (!EASING_LIST.some(e => e.id === item.id)) EASING_LIST.push(item);
+        populateEasingSelect();
+        return item;
+      },
+      registerEffect(def) {
+        if (!def || !def.id || typeof def.apply !== 'function') {
+          throw new Error('registerEffect には id と apply(st, ctx, params) が必要です');
+        }
+        const item = {
+          id: String(def.id),
+          name: def.name || def.id,
+          badge: def.badge || def.name?.[0] || '★',
+          params: Array.isArray(def.params) ? def.params : [],
+          apply: def.apply
+        };
+        pluginRegistry.effects.set(item.id, item);
+        if (typeof renderEffectsTab === 'function') renderEffectsTab();
+        if (typeof renderTimeline === 'function') renderTimeline();
+        if (typeof renderStage === 'function') renderStage();
+        return item;
+      },
+      unregisterEffect(id) {
+        pluginRegistry.effects.delete(String(id));
+        if (typeof renderEffectsTab === 'function') renderEffectsTab();
+        if (typeof renderTimeline === 'function') renderTimeline();
+        if (typeof renderStage === 'function') renderStage();
+      },
+      getState() { return state; },
+      showToast(msg, isError = false) { showToast(msg, isError); }
+    };
+    window.PVStudio = PVStudio;
+
+    /*************************************************************************
+     * 1. EASING DEFINITIONS
      *************************************************************************/
     const EASING_LIST = [
       { id: '0',  name: '0: Linear (等速)', fn: t => t },
@@ -533,14 +723,59 @@
     ];
 
     function getEasingFn(id) {
-      const found = EASING_LIST.find(e => e.id === String(id));
+      const s = String(id);
+      if (pluginRegistry.easings.has(s)) return pluginRegistry.easings.get(s).fn;
+      const found = EASING_LIST.find(e => e.id === s);
       return found ? found.fn : (t => t);
     }
 
     /*************************************************************************
-     * 2. APPLICATION STATE
+     * 2. APPLICATION STATE, UNDO/REDO & DEFAULTS
      *************************************************************************/
     const FPS = 30;
+    function createDefaultCamera() {
+      return {
+        enabled: false,
+        startFrame: 0,
+        endFrame: 240,
+        xStart: 0, xEnd: 0,
+        yStart: 0, yEnd: 0,
+        zoomStart: 100, zoomEnd: 100,
+        rotStart: 0, rotEnd: 0,
+        easing: '0'
+      };
+    }
+
+    function createDefaultEffects() {
+      return {
+        shake:  { on: false, amp: 8, speed: 6 },
+        bounce: { on: false, height: 30, count: 2 },
+        blink:  { on: false, period: 10, offRatio: 50 },
+        pulse:  { on: false, amp: 20, period: 15 },
+        fade:   { on: false, inFrames: 10, outFrames: 10 }
+      };
+    }
+
+    function createDefaultScratchFx() {
+      return {
+        color:      { on: false, start: 0, end: 200 },
+        brightness: { on: false, start: 0, end: 100 },
+        fisheye:    { on: false, start: 0, end: 80 },
+        whirl:      { on: false, start: 0, end: 120 },
+        pixelate:   { on: false, start: 0, end: 40 },
+        mosaic:     { on: false, start: 0, end: 20 }
+      };
+    }
+
+    const SCRATCH_FX_META = [
+      { key: 'color',      effectName: 'COLOR',      label: '色の効果 (Color)',       min: -200, max: 200, defaultStart: 0, defaultEnd: 200 },
+      { key: 'brightness', effectName: 'BRIGHTNESS', label: '明るさ (Brightness)',    min: -100, max: 100, defaultStart: 0, defaultEnd: 80 },
+      { key: 'fisheye',    effectName: 'FISHEYE',    label: '魚眼レンズ (Fisheye)',   min: -100, max: 200, defaultStart: 0, defaultEnd: 80 },
+      { key: 'whirl',      effectName: 'WHIRL',      label: '渦巻き (Whirl)',         min: -360, max: 360, defaultStart: 0, defaultEnd: 120 },
+      { key: 'pixelate',   effectName: 'PIXELATE',   label: 'ピクセル化 (Pixelate)',  min: 0,    max: 100, defaultStart: 0, defaultEnd: 40 },
+      { key: 'mosaic',     effectName: 'MOSAIC',     label: 'モザイク (Mosaic)',      min: 0,    max: 100, defaultStart: 0, defaultEnd: 20 }
+    ];
+
     let state = {
       projectName: 'pv_project',
       stageBgColor: '#12121a',
@@ -554,40 +789,251 @@
       bpm: 120,
       bpmOffsetFrames: 0,
       bpmSnap: false,
-      audio: null, // { name, arrayBuffer, audioBuffer, dataUrl, mime, durationSec, peaks }
+      camera: createDefaultCamera(),
+      audio: null,
       objects: []
     };
 
-    const imageCache = new Map(); // id -> HTMLImageElement
+    const imageCache = new Map();
     let nextIdCounter = 1;
 
-    // Start with a clean project. Newly created objects are static by default.
-    function loadInitialSample() {
-      state.objects = [];
-      state.selectedId = null;
-      state.currentFrame = 0;
-      nextIdCounter = 1;
+    function ensureEffects(obj) {
+      const d = createDefaultEffects();
+      if (!obj.effects || typeof obj.effects !== 'object') obj.effects = d;
+      else {
+        for (const k of Object.keys(d)) obj.effects[k] = Object.assign({}, d[k], obj.effects[k] || {});
+      }
+      return obj.effects;
+    }
+
+    function ensureScratchFx(obj) {
+      const d = createDefaultScratchFx();
+      if (!obj.scratchFx || typeof obj.scratchFx !== 'object') obj.scratchFx = d;
+      else {
+        for (const k of Object.keys(d)) obj.scratchFx[k] = Object.assign({}, d[k], obj.scratchFx[k] || {});
+      }
+      return obj.scratchFx;
+    }
+
+    function ensurePluginFx(obj) {
+      if (!obj.pluginFx || typeof obj.pluginFx !== 'object') obj.pluginFx = {};
+      return obj.pluginFx;
+    }
+
+    function ensureKeyframes(obj) {
+      if (!Array.isArray(obj.keyframes)) obj.keyframes = [];
+      return obj.keyframes;
+    }
+
+    // Undo / Redo History
+    const historyStack = { undo: [], redo: [], max: 35 };
+    function snapshotState() {
+      const objectsCopy = state.objects.map(o => {
+        const c = { ...o };
+        delete c.imageDataUrl; // keep snapshots lightweight; restore from current objects if needed
+        return JSON.parse(JSON.stringify(c));
+      });
+      return JSON.stringify({
+        objects: objectsCopy,
+        selectedId: state.selectedId,
+        camera: state.camera,
+        totalFrames: state.totalFrames,
+        stageBgColor: state.stageBgColor
+      });
+    }
+    function pushHistory() {
+      historyStack.undo.push(snapshotState());
+      if (historyStack.undo.length > historyStack.max) historyStack.undo.shift();
+      historyStack.redo = [];
+    }
+    function restoreSnapshot(snapStr) {
+      const data = JSON.parse(snapStr);
+      const urlMap = new Map(state.objects.filter(o => o.imageDataUrl).map(o => [o.id, o.imageDataUrl]));
+      state.objects = data.objects.map(o => {
+        if (urlMap.has(o.id)) o.imageDataUrl = urlMap.get(o.id);
+        return o;
+      });
+      state.selectedId = data.selectedId;
+      state.camera = data.camera || createDefaultCamera();
+      state.totalFrames = data.totalFrames || state.totalFrames;
+      state.stageBgColor = data.stageBgColor || state.stageBgColor;
+      document.getElementById('totalFramesInput').value = state.totalFrames;
+      document.getElementById('stageBgColorInput').value = state.stageBgColor;
+      syncCameraInputs();
+      renderAll();
+    }
+    function undo() {
+      if (historyStack.undo.length === 0) return;
+      historyStack.redo.push(snapshotState());
+      restoreSnapshot(historyStack.undo.pop());
+      showToast('元に戻しました');
+    }
+    function redo() {
+      if (historyStack.redo.length === 0) return;
+      historyStack.undo.push(snapshotState());
+      restoreSnapshot(historyStack.redo.pop());
+      showToast('やり直しました');
     }
 
     /*************************************************************************
-     * 3. INTERPOLATION LOGIC
+     * 3. INTERPOLATION, KEYFRAMES, CAMERA & EFFECTS EVALUATION
      *************************************************************************/
-    function evalObjectAtFrame(obj, frame) {
-      if (frame < obj.startFrame || frame > obj.endFrame) {
-        return { visible: false };
+    function deterministicNoise(seed) {
+      const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+      return (x - Math.floor(x)) * 2 - 1;
+    }
+
+    function evalBaseWithKeyframes(obj, frame) {
+      const kfs = ensureKeyframes(obj)
+        .filter(k => k.frame > obj.startFrame && k.frame < obj.endFrame)
+        .sort((a, b) => a.frame - b.frame);
+
+      const points = [
+        {
+          frame: obj.startFrame,
+          x: obj.xStart, y: obj.yStart, scale: obj.scaleStart,
+          rot: obj.rotStart, ghost: obj.ghostStart, easing: obj.easing
+        },
+        ...kfs,
+        {
+          frame: obj.endFrame,
+          x: obj.xEnd, y: obj.yEnd, scale: obj.scaleEnd,
+          rot: obj.rotEnd, ghost: obj.ghostEnd, easing: '0'
+        }
+      ];
+
+      let p0 = points[0], p1 = points[points.length - 1];
+      for (let i = 0; i < points.length - 1; i++) {
+        if (frame >= points[i].frame && frame <= points[i + 1].frame) {
+          p0 = points[i];
+          p1 = points[i + 1];
+          break;
+        }
       }
-      const duration = Math.max(1, obj.endFrame - obj.startFrame);
-      const rawT = Math.min(1, Math.max(0, (frame - obj.startFrame) / duration));
-      const e = getEasingFn(obj.easing)(rawT);
+
+      const dur = Math.max(0.0001, p1.frame - p0.frame);
+      const rawT = Math.min(1, Math.max(0, (frame - p0.frame) / dur));
+      const e = getEasingFn(p0.easing || obj.easing)(rawT);
       const lerp = (a, b) => a + (b - a) * e;
       return {
-        visible: true,
-        x: lerp(obj.xStart, obj.xEnd),
-        y: lerp(obj.yStart, obj.yEnd),
-        scale: Math.max(1, lerp(obj.scaleStart, obj.scaleEnd)),
-        rot: lerp(obj.rotStart, obj.rotEnd),
-        ghost: Math.min(100, Math.max(0, lerp(obj.ghostStart, obj.ghostEnd)))
+        x: lerp(p0.x, p1.x),
+        y: lerp(p0.y, p1.y),
+        scale: lerp(p0.scale, p1.scale),
+        rot: lerp(p0.rot, p1.rot),
+        ghost: lerp(p0.ghost, p1.ghost)
       };
+    }
+
+    function evalCameraAtFrame(frame) {
+      const cam = state.camera;
+      if (!cam || !cam.enabled) return { x: 0, y: 0, zoom: 100, rot: 0 };
+      const dur = Math.max(1, cam.endFrame - cam.startFrame);
+      const rawT = Math.min(1, Math.max(0, (frame - cam.startFrame) / dur));
+      const e = getEasingFn(cam.easing)(rawT);
+      const lerp = (a, b) => a + (b - a) * e;
+      return {
+        x: lerp(cam.xStart, cam.xEnd),
+        y: lerp(cam.yStart, cam.yEnd),
+        zoom: Math.max(1, lerp(cam.zoomStart, cam.zoomEnd)),
+        rot: lerp(cam.rotStart, cam.rotEnd)
+      };
+    }
+
+    function applyCameraTransform(st, frame) {
+      if (!state.camera || !state.camera.enabled) return st;
+      const cam = evalCameraAtFrame(frame);
+      const dx = st.x - cam.x;
+      const dy = st.y - cam.y;
+      const rad = (cam.rot * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const rx = dx * cos - dy * sin;
+      const ry = dx * sin + dy * cos;
+      const z = cam.zoom / 100;
+      return {
+        ...st,
+        x: rx * z,
+        y: ry * z,
+        scale: Math.max(1, st.scale * z),
+        rot: st.rot - cam.rot
+      };
+    }
+
+    function evalObjectAtFrame(obj, frame, applyCamera = true) {
+      if (frame < obj.startFrame || frame > obj.endFrame) return { visible: false };
+      const duration = Math.max(1, obj.endFrame - obj.startFrame);
+      const localF = Math.max(0, frame - obj.startFrame);
+      const rawT = Math.min(1, Math.max(0, localF / duration));
+      const e = getEasingFn(obj.easing)(rawT);
+      const lerp = (a, b) => a + (b - a) * e;
+
+      let st = evalBaseWithKeyframes(obj, frame);
+      const fx = ensureEffects(obj);
+
+      // Built-in Animation Effects
+      if (fx.shake.on && fx.shake.amp > 0) {
+        const step = Math.floor(localF * Math.max(1, fx.shake.speed) * 0.25);
+        st.x += deterministicNoise(step + 1.37) * fx.shake.amp;
+        st.y += deterministicNoise(step + 71.93) * fx.shake.amp;
+      }
+      if (fx.bounce.on && fx.bounce.height > 0) {
+        const count = Math.max(0.5, fx.bounce.count);
+        const phase = (rawT * count) % 1;
+        st.y += 4 * phase * (1 - phase) * fx.bounce.height;
+      }
+      if (fx.pulse.on && fx.pulse.amp > 0) {
+        const period = Math.max(4, fx.pulse.period);
+        const p = (localF % period) / period;
+        st.scale += Math.pow(Math.max(0, Math.sin(p * Math.PI)), 3) * fx.pulse.amp;
+      }
+      if (fx.blink.on) {
+        const period = Math.max(2, fx.blink.period);
+        const p = (localF % period) / period;
+        const offThreshold = 1 - Math.min(0.95, Math.max(0.05, fx.blink.offRatio / 100));
+        if (p >= offThreshold) st.ghost = 100;
+      }
+      if (fx.fade.on) {
+        let opacity = 1 - Math.min(100, Math.max(0, st.ghost)) / 100;
+        const fadeIn = Math.max(0, fx.fade.inFrames);
+        const fadeOut = Math.max(0, fx.fade.outFrames);
+        if (fadeIn > 0 && localF < fadeIn) opacity *= Math.max(0, Math.min(1, localF / fadeIn));
+        const remF = Math.max(0, obj.endFrame - frame);
+        if (fadeOut > 0 && remF < fadeOut) opacity *= Math.max(0, Math.min(1, remF / fadeOut));
+        st.ghost = (1 - opacity) * 100;
+      }
+
+      // Scratch Looks Effects
+      const sfx = ensureScratchFx(obj);
+      st.color      = sfx.color.on      ? lerp(sfx.color.start, sfx.color.end)           : 0;
+      st.brightness = sfx.brightness.on ? lerp(sfx.brightness.start, sfx.brightness.end) : 0;
+      st.fisheye    = sfx.fisheye.on    ? lerp(sfx.fisheye.start, sfx.fisheye.end)       : 0;
+      st.whirl      = sfx.whirl.on      ? lerp(sfx.whirl.start, sfx.whirl.end)           : 0;
+      st.pixelate   = sfx.pixelate.on   ? lerp(sfx.pixelate.start, sfx.pixelate.end)     : 0;
+      st.mosaic     = sfx.mosaic.on     ? lerp(sfx.mosaic.start, sfx.mosaic.end)         : 0;
+
+      // Custom Plugin Effects
+      const pfx = ensurePluginFx(obj);
+      for (const [id, def] of pluginRegistry.effects.entries()) {
+        const conf = pfx[id];
+        if (!conf || !conf.on) continue;
+        const params = {};
+        def.params.forEach(p => {
+          params[p.key] = conf.params && conf.params[p.key] !== undefined ? conf.params[p.key] : p.default;
+        });
+        try {
+          const out = def.apply({ ...st }, { frame, localFrame: localF, duration, t: rawT, obj, FPS }, params);
+          if (out && typeof out === 'object') st = out;
+        } catch (err) {
+          console.error(`Plugin effect "${id}" error:`, err);
+        }
+      }
+
+      st.visible = true;
+      st.scale = Math.max(1, st.scale);
+      st.ghost = Math.min(100, Math.max(0, st.ghost));
+
+      if (applyCamera) st = applyCameraTransform(st, frame);
+      return st;
     }
 
     /*************************************************************************
@@ -614,43 +1060,39 @@
     function renderStage() {
       const w = 480, h = 360;
       ctx.clearRect(0, 0, w, h);
-
-      // Background
       ctx.fillStyle = state.stageBgColor;
       ctx.fillRect(0, 0, w, h);
 
-      // Optional grid (Scratch coords)
       if (state.showGrid) {
         ctx.save();
         ctx.strokeStyle = 'rgba(255,255,255,0.08)';
         ctx.lineWidth = 1;
-        for (let x = 0; x <= w; x += 40) {
-          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
-        }
-        for (let y = 0; y <= h; y += 30) {
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-        }
-        // Center axes
+        for (let x = 0; x <= w; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        for (let y = 0; y <= h; y += 30) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
         ctx.strokeStyle = 'rgba(79,140,255,0.35)';
         ctx.beginPath(); ctx.moveTo(240, 0); ctx.lineTo(240, 360); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, 180); ctx.lineTo(480, 180); ctx.stroke();
         ctx.restore();
       }
 
-      // Draw objects bottom-to-top
       for (const obj of state.objects) {
-        const st = evalObjectAtFrame(obj, state.currentFrame);
+        const st = evalObjectAtFrame(obj, state.currentFrame, true);
         if (!st.visible) continue;
 
         ctx.save();
-        // Scratch stage coord (0,0 center, +Y up) -> Canvas coord (240,180 center, +Y down)
         const cx = 240 + st.x;
         const cy = 180 - st.y;
         ctx.translate(cx, cy);
         ctx.rotate((st.rot * Math.PI) / 180);
         const s = st.scale / 100;
         ctx.scale(obj.flipX ? -s : s, s);
-        ctx.globalAlpha = 1 - st.ghost / 100;
+        ctx.globalAlpha = Math.max(0, 1 - st.ghost / 100);
+
+        // Approximate Scratch COLOR & BRIGHTNESS effects in preview
+        const filters = [];
+        if (st.color) filters.push(`hue-rotate(${(st.color * 1.8).toFixed(1)}deg)`);
+        if (st.brightness) filters.push(`brightness(${Math.max(0, 100 + st.brightness).toFixed(1)}%)`);
+        ctx.filter = filters.length ? filters.join(' ') : 'none';
 
         if (obj.type === 'text') {
           ctx.font = `900 ${obj.fontSize}px 'Noto Sans JP', 'Inter', sans-serif`;
@@ -664,16 +1106,9 @@
         } else if (obj.type === 'shape') {
           ctx.fillStyle = obj.shapeColor;
           const sz = obj.shapeSize;
-          if (obj.shapeType === 'rect') {
-            ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
-          } else if (obj.shapeType === 'circle') {
-            ctx.beginPath();
-            ctx.arc(0, 0, sz / 2, 0, Math.PI * 2);
-            ctx.fill();
-          } else if (obj.shapeType === 'star') {
-            drawStar(ctx, 0, 0, 5, sz / 2, sz / 4.2);
-            ctx.fill();
-          }
+          if (obj.shapeType === 'rect') ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+          else if (obj.shapeType === 'circle') { ctx.beginPath(); ctx.arc(0, 0, sz / 2, 0, Math.PI * 2); ctx.fill(); }
+          else if (obj.shapeType === 'star') { drawStar(ctx, 0, 0, 5, sz / 2, sz / 4.2); ctx.fill(); }
         } else if (obj.type === 'image') {
           const img = imageCache.get(obj.id);
           if (img && img.complete) {
@@ -683,7 +1118,7 @@
           }
         }
 
-        // Selection ring
+        ctx.filter = 'none';
         if (obj.id === state.selectedId) {
           ctx.globalAlpha = 1;
           ctx.strokeStyle = '#4f8cff';
@@ -691,32 +1126,27 @@
           ctx.setLineDash([4 / s, 3 / s]);
           ctx.strokeRect(-45, -28, 90, 56);
         }
-
         ctx.restore();
       }
+      document.getElementById('cameraActiveBadge').classList.toggle('hidden', !state.camera?.enabled);
     }
 
-    // Dragging objects directly on stage
     let isDraggingStage = false;
     let dragStartMouse = { x: 0, y: 0 };
     let dragOrigXY = { x: 0, y: 0 };
-    let dragTargetSide = 'start'; // 'start' or 'end'
+    let dragTargetSide = 'start';
 
     stageCanvas.addEventListener('mousedown', (e) => {
       const obj = getSelectedObj();
       if (!obj) return;
+      pushHistory();
       isDraggingStage = true;
       const rect = stageCanvas.getBoundingClientRect();
-      const sx = ((e.clientX - rect.left) / rect.width) * 480;
-      const sy = ((e.clientY - rect.top) / rect.height) * 360;
-      dragStartMouse = { x: sx, y: sy };
+      dragStartMouse = { x: ((e.clientX - rect.left) / rect.width) * 480, y: ((e.clientY - rect.top) / rect.height) * 360 };
       const mid = (obj.startFrame + obj.endFrame) / 2;
       dragTargetSide = state.currentFrame <= mid ? 'start' : 'end';
-      dragOrigXY = dragTargetSide === 'start'
-        ? { x: obj.xStart, y: obj.yStart }
-        : { x: obj.xEnd, y: obj.yEnd };
+      dragOrigXY = dragTargetSide === 'start' ? { x: obj.xStart, y: obj.yStart } : { x: obj.xEnd, y: obj.yEnd };
     });
-
     window.addEventListener('mousemove', (e) => {
       if (!isDraggingStage) return;
       const obj = getSelectedObj();
@@ -724,23 +1154,17 @@
       const rect = stageCanvas.getBoundingClientRect();
       const sx = ((e.clientX - rect.left) / rect.width) * 480;
       const sy = ((e.clientY - rect.top) / rect.height) * 360;
-      const dx = sx - dragStartMouse.x;
-      const dy = -(sy - dragStartMouse.y); // invert Y for Scratch
-      const nx = Math.round(dragOrigXY.x + dx);
-      const ny = Math.round(dragOrigXY.y + dy);
-      if (dragTargetSide === 'start') {
-        obj.xStart = nx; obj.yStart = ny;
-      } else {
-        obj.xEnd = nx; obj.yEnd = ny;
-      }
+      const nx = Math.round(dragOrigXY.x + (sx - dragStartMouse.x));
+      const ny = Math.round(dragOrigXY.y - (sy - dragStartMouse.y));
+      if (dragTargetSide === 'start') { obj.xStart = nx; obj.yStart = ny; }
+      else { obj.xEnd = nx; obj.yEnd = ny; }
       syncInspectorValues();
       renderStage();
     });
-
     window.addEventListener('mouseup', () => { isDraggingStage = false; });
 
     /*************************************************************************
-     * 5. UI HELPERS & RENDERING (Layers, Inspector, Timeline)
+     * 5. UI HELPERS & RENDERING
      *************************************************************************/
     function getSelectedObj() {
       return state.objects.find(o => o.id === state.selectedId) || null;
@@ -757,13 +1181,18 @@
     }
 
     function populateEasingSelect() {
-      const sel = document.getElementById('propEasing');
-      sel.innerHTML = '';
-      EASING_LIST.forEach(item => {
-        const opt = document.createElement('option');
-        opt.value = item.id;
-        opt.textContent = item.name;
-        sel.appendChild(opt);
+      ['propEasing', 'camEasing'].forEach(selId => {
+        const sel = document.getElementById(selId);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = '';
+        EASING_LIST.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = item.name;
+          sel.appendChild(opt);
+        });
+        if (prev) sel.value = prev;
       });
     }
 
@@ -772,9 +1201,8 @@
       const pts = [];
       for (let i = 0; i <= 32; i++) {
         const t = i / 32;
-        const v = fn(t);
         const x = 6 + t * 42;
-        const y = 30 - v * 22;
+        const y = 30 - fn(t) * 22;
         pts.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`);
       }
       document.getElementById('easingPreviewPath').setAttribute('d', pts.join(' '));
@@ -785,8 +1213,6 @@
       const list = document.getElementById('layerList');
       list.innerHTML = '';
       document.getElementById('layerCountBadge').textContent = state.objects.length;
-
-      // Top-most layer first in UI list
       [...state.objects].reverse().forEach(obj => {
         const el = document.createElement('div');
         const active = obj.id === state.selectedId;
@@ -802,12 +1228,207 @@
           </div>
           <span class="text-[10px] text-[#888] font-mono shrink-0 ml-1">${Number(obj.startFrame.toFixed(1))}-${Number(obj.endFrame.toFixed(1))}</span>
         `;
-        el.addEventListener('click', () => {
-          state.selectedId = obj.id;
-          renderAll();
-        });
+        el.addEventListener('click', () => { state.selectedId = obj.id; renderAll(); });
         list.appendChild(el);
       });
+    }
+
+    function renderKeyframeList(obj) {
+      const container = document.getElementById('keyframeList');
+      const kfs = ensureKeyframes(obj).sort((a, b) => a.frame - b.frame);
+      if (kfs.length === 0) {
+        container.innerHTML = '<div class="text-[10px] text-[#777] text-center py-1">中間点はありません</div>';
+        return;
+      }
+      container.innerHTML = '';
+      kfs.forEach((kf, idx) => {
+        const card = document.createElement('div');
+        card.className = 'bg-[#17171c] border border-[#3a3a45] rounded p-1.5 space-y-1';
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[#ffd166] font-mono font-bold text-[10px]">◆ ${kf.frame}f</span>
+            <div class="flex items-center gap-1">
+              <button class="kf-jump btn text-[9px] bg-[#2a2a38] px-1.5 py-0.5 rounded text-[#ccc]">移動</button>
+              <button class="kf-del btn text-[9px] bg-[#ff6b6b]/20 px-1.5 py-0.5 rounded text-[#ff6b6b]">削除</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1 text-[10px]">
+            <label class="text-[#888]">X <input data-k="x" type="number" value="${kf.x}" class="input-dark w-full text-right py-0 text-[10px]"></label>
+            <label class="text-[#888]">Y <input data-k="y" type="number" value="${kf.y}" class="input-dark w-full text-right py-0 text-[10px]"></label>
+            <label class="text-[#888]">拡大% <input data-k="scale" type="number" value="${kf.scale}" class="input-dark w-full text-right py-0 text-[10px]"></label>
+            <label class="text-[#888]">回転° <input data-k="rot" type="number" value="${kf.rot}" class="input-dark w-full text-right py-0 text-[10px]"></label>
+            <label class="text-[#888]">透明% <input data-k="ghost" type="number" value="${kf.ghost}" class="input-dark w-full text-right py-0 text-[10px]"></label>
+            <label class="text-[#888]">Ease <input data-k="easing" type="text" value="${kf.easing || '0'}" class="input-dark w-full text-center py-0 text-[10px]"></label>
+          </div>
+        `;
+        card.querySelector('.kf-jump').addEventListener('click', () => {
+          state.currentFrame = kf.frame;
+          updatePlayhead();
+          renderStage();
+        });
+        card.querySelector('.kf-del').addEventListener('click', () => {
+          pushHistory();
+          obj.keyframes.splice(idx, 1);
+          renderKeyframeList(obj);
+          renderTimeline();
+          renderStage();
+        });
+        card.querySelectorAll('input').forEach(inp => {
+          inp.addEventListener('input', () => {
+            const k = inp.dataset.k;
+            kf[k] = k === 'easing' ? inp.value : (parseFloat(inp.value) || 0);
+            renderStage();
+          });
+        });
+        container.appendChild(card);
+      });
+    }
+
+    function renderEffectsTab() {
+      const obj = getSelectedObj();
+      const emptyEl = document.getElementById('effectsEmpty');
+      const formEl = document.getElementById('effectsForm');
+      if (!obj) { emptyEl.classList.remove('hidden'); formEl.classList.add('hidden'); return; }
+      emptyEl.classList.add('hidden');
+      formEl.classList.remove('hidden');
+
+      // 1) Built-in Animation Effects
+      const fx = ensureEffects(obj);
+      const bContainer = document.getElementById('builtinEffectsContainer');
+      const defs = [
+        { key: 'shake',  label: '震える (Shake)', color: '#ff6b6b', fields: [{ k: 'amp', l: '強さ(px)', min: 0, max: 100, step: 1 }, { k: 'speed', l: '速さ(1-10)', min: 1, max: 10, step: 0.5 }] },
+        { key: 'bounce', label: '弾む (Bounce)',  color: '#2ecc71', fields: [{ k: 'height', l: '高さ(px)', min: 0, max: 200, step: 1 }, { k: 'count', l: '回数/周期', min: 0.5, max: 20, step: 0.5 }] },
+        { key: 'blink',  label: '点滅 (Blink)',   color: '#ffd166', fields: [{ k: 'period', l: '周期(f)', min: 2, max: 180, step: 1 }, { k: 'offRatio', l: '消灯率(%)', min: 5, max: 95, step: 5 }] },
+        { key: 'pulse',  label: '鼓動 (Pulse)',   color: '#bb86fc', fields: [{ k: 'amp', l: '拡大加算(%)', min: 1, max: 200, step: 1 }, { k: 'period', l: '周期(f)', min: 4, max: 180, step: 1 }] },
+        { key: 'fade',   label: 'フェードイン・アウト', color: '#4f8cff', fields: [{ k: 'inFrames', l: 'イン(f)', min: 0, max: 300, step: 1 }, { k: 'outFrames', l: 'アウト(f)', min: 0, max: 300, step: 1 }] }
+      ];
+      bContainer.innerHTML = '';
+      defs.forEach(d => {
+        const conf = fx[d.key];
+        const box = document.createElement('div');
+        box.className = 'bg-[#1b1b22] p-1.5 rounded border border-[#333340] space-y-1';
+        box.innerHTML = `
+          <label class="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-[#e6e6ee]">
+            <input type="checkbox" ${conf.on ? 'checked' : ''} style="accent-color:${d.color}" />
+            ${d.label}
+          </label>
+          <div class="grid grid-cols-2 gap-1.5 pl-4 ${conf.on ? '' : 'hidden'}">
+            ${d.fields.map(f => `
+              <div>
+                <label class="text-[10px] text-[#888] block">${f.l}</label>
+                <input data-fk="${f.k}" type="number" min="${f.min}" max="${f.max}" step="${f.step}" value="${conf[f.k]}" class="input-dark w-full text-right" />
+              </div>
+            `).join('')}
+          </div>
+        `;
+        const chk = box.querySelector('input[type="checkbox"]');
+        const panel = box.querySelector('div');
+        chk.addEventListener('change', () => {
+          conf.on = chk.checked;
+          panel.classList.toggle('hidden', !conf.on);
+          renderTimeline();
+          renderStage();
+        });
+        box.querySelectorAll('input[type="number"]').forEach(inp => {
+          inp.addEventListener('input', () => {
+            const v = parseFloat(inp.value);
+            conf[inp.dataset.fk] = Number.isFinite(v) ? v : 0;
+            renderStage();
+          });
+        });
+        bContainer.appendChild(box);
+      });
+
+      // 2) Scratch Looks Effects
+      const sfx = ensureScratchFx(obj);
+      const sContainer = document.getElementById('scratchEffectsContainer');
+      sContainer.innerHTML = '';
+      SCRATCH_FX_META.forEach(m => {
+        const conf = sfx[m.key];
+        const box = document.createElement('div');
+        box.className = 'bg-[#1b1b22] p-1.5 rounded border border-[#333340] space-y-1';
+        box.innerHTML = `
+          <label class="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-[#e6e6ee]">
+            <input type="checkbox" ${conf.on ? 'checked' : ''} class="accent-[#bb86fc]" />
+            ${m.label}
+          </label>
+          <div class="grid grid-cols-2 gap-1.5 pl-4 ${conf.on ? '' : 'hidden'}">
+            <div>
+              <label class="text-[10px] text-[#888] block">開始値</label>
+              <input data-sk="start" type="number" min="${m.min}" max="${m.max}" value="${conf.start}" class="input-dark w-full text-right" />
+            </div>
+            <div>
+              <label class="text-[10px] text-[#888] block">終了値</label>
+              <input data-sk="end" type="number" min="${m.min}" max="${m.max}" value="${conf.end}" class="input-dark w-full text-right" />
+            </div>
+          </div>
+        `;
+        const chk = box.querySelector('input[type="checkbox"]');
+        const panel = box.querySelector('div');
+        chk.addEventListener('change', () => {
+          conf.on = chk.checked;
+          panel.classList.toggle('hidden', !conf.on);
+          renderTimeline();
+          renderStage();
+        });
+        box.querySelectorAll('input[type="number"]').forEach(inp => {
+          inp.addEventListener('input', () => {
+            const v = parseFloat(inp.value);
+            conf[inp.dataset.sk] = Number.isFinite(v) ? v : 0;
+            renderStage();
+          });
+        });
+        sContainer.appendChild(box);
+      });
+
+      // 3) Plugin Custom Effects
+      const pSection = document.getElementById('pluginEffectsSection');
+      const pContainer = document.getElementById('pluginEffectsContainer');
+      const pfx = ensurePluginFx(obj);
+      if (pluginRegistry.effects.size === 0) {
+        pSection.classList.add('hidden');
+      } else {
+        pSection.classList.remove('hidden');
+        pContainer.innerHTML = '';
+        pluginRegistry.effects.forEach((def, id) => {
+          if (!pfx[id]) pfx[id] = { on: false, params: {} };
+          const conf = pfx[id];
+          const box = document.createElement('div');
+          box.className = 'bg-[#1b1b22] p-1.5 rounded border border-[#6e57a8]/40 space-y-1';
+          box.innerHTML = `
+            <label class="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-[#e2d4ff]">
+              <input type="checkbox" ${conf.on ? 'checked' : ''} class="accent-[#bb86fc]" />
+              ${def.name}
+            </label>
+            <div class="grid grid-cols-2 gap-1.5 pl-4 ${conf.on && def.params.length ? '' : 'hidden'}">
+              ${def.params.map(p => {
+                const val = conf.params[p.key] !== undefined ? conf.params[p.key] : p.default;
+                return `
+                  <div>
+                    <label class="text-[10px] text-[#888] block">${p.label || p.key}</label>
+                    <input data-pk="${p.key}" type="number" step="any" value="${val}" class="input-dark w-full text-right" />
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+          const chk = box.querySelector('input[type="checkbox"]');
+          const panel = box.querySelector('div');
+          chk.addEventListener('change', () => {
+            conf.on = chk.checked;
+            panel.classList.toggle('hidden', !conf.on || !def.params.length);
+            renderTimeline();
+            renderStage();
+          });
+          box.querySelectorAll('input[type="number"]').forEach(inp => {
+            inp.addEventListener('input', () => {
+              conf.params[inp.dataset.pk] = parseFloat(inp.value) || 0;
+              renderStage();
+            });
+          });
+          pContainer.appendChild(box);
+        });
+      }
     }
 
     function syncInspectorValues() {
@@ -815,11 +1436,11 @@
       const emptyEl = document.getElementById('inspectorEmpty');
       const formEl = document.getElementById('inspectorForm');
       const actEl = document.getElementById('inspectorActions');
-
       if (!obj) {
         emptyEl.classList.remove('hidden');
         formEl.classList.add('hidden');
         actEl.classList.add('hidden');
+        renderEffectsTab();
         return;
       }
       emptyEl.classList.add('hidden');
@@ -844,11 +1465,11 @@
       document.getElementById('propGhostEnd').value = obj.ghostEnd;
       document.getElementById('propFlipX').checked = !!obj.flipX;
 
-      const gText = document.getElementById('groupText');
-      const gShape = document.getElementById('groupShape');
-      gText.classList.toggle('hidden', obj.type !== 'text');
-      gShape.classList.toggle('hidden', obj.type !== 'shape');
+      renderKeyframeList(obj);
+      renderEffectsTab();
 
+      document.getElementById('groupText').classList.toggle('hidden', obj.type !== 'text');
+      document.getElementById('groupShape').classList.toggle('hidden', obj.type !== 'shape');
       if (obj.type === 'text') {
         document.getElementById('propTextContent').value = obj.textContent;
         document.getElementById('propTextColor').value = obj.textColor;
@@ -859,13 +1480,45 @@
       }
     }
 
+    function syncCameraInputs() {
+      const cam = state.camera || (state.camera = createDefaultCamera());
+      document.getElementById('camEnabled').checked = !!cam.enabled;
+      document.getElementById('camStartFrame').value = cam.startFrame;
+      document.getElementById('camEndFrame').value = cam.endFrame;
+      document.getElementById('camEasing').value = cam.easing || '0';
+      document.getElementById('camXStart').value = cam.xStart;
+      document.getElementById('camXEnd').value = cam.xEnd;
+      document.getElementById('camYStart').value = cam.yStart;
+      document.getElementById('camYEnd').value = cam.yEnd;
+      document.getElementById('camZoomStart').value = cam.zoomStart;
+      document.getElementById('camZoomEnd').value = cam.zoomEnd;
+      document.getElementById('camRotStart').value = cam.rotStart;
+      document.getElementById('camRotEnd').value = cam.rotEnd;
+    }
+
+    function getEffectBadges(obj) {
+      const fx = ensureEffects(obj);
+      const sfx = ensureScratchFx(obj);
+      const tags = [];
+      if (fx.shake.on) tags.push('震');
+      if (fx.bounce.on) tags.push('弾');
+      if (fx.blink.on) tags.push('点');
+      if (fx.pulse.on) tags.push('鼓');
+      if (fx.fade.on) tags.push('F');
+      if (SCRATCH_FX_META.some(m => sfx[m.key]?.on)) tags.push('S');
+      if (pluginRegistry.effects.size > 0 && obj.pluginFx) {
+        pluginRegistry.effects.forEach((def, id) => {
+          if (obj.pluginFx[id]?.on) tags.push(def.badge || '★');
+        });
+      }
+      return tags.length ? ` [${tags.join('')}]` : '';
+    }
+
     function renderTimeline() {
       const px = state.pxPerFrame;
       const totalW = Math.max(800, (state.totalFrames + 30) * px);
-      const inner = document.getElementById('timelineInner');
-      inner.style.width = totalW + 'px';
+      document.getElementById('timelineInner').style.width = totalW + 'px';
 
-      // Ruler Canvas
       const rulerCanvas = document.getElementById('rulerCanvas');
       rulerCanvas.width = totalW;
       const rc = rulerCanvas.getContext('2d');
@@ -877,17 +1530,13 @@
       for (let f = 0; f <= state.totalFrames + 30; f += step) {
         const x = f * px;
         rc.strokeStyle = f % 30 === 0 ? '#888' : '#4a4a58';
-        rc.beginPath();
-        rc.moveTo(x, f % 30 === 0 ? 4 : 14);
-        rc.lineTo(x, 24);
-        rc.stroke();
+        rc.beginPath(); rc.moveTo(x, f % 30 === 0 ? 4 : 14); rc.lineTo(x, 24); rc.stroke();
         if (f % 30 === 0 || px >= 10) {
           rc.fillStyle = f % 30 === 0 ? '#ddd' : '#888';
           rc.fillText(`${f}`, x + 3, 12);
         }
       }
 
-      // Waveform Row
       const wfRow = document.getElementById('waveformRow');
       const wfCanvas = document.getElementById('waveformCanvas');
       if (state.audio && state.audio.peaks) {
@@ -900,21 +1549,18 @@
         wc.fillStyle = 'rgba(187, 134, 252, 0.55)';
         const durFrames = state.audio.durationSec * FPS;
         const peaks = state.audio.peaks;
-        const midY = 16;
         for (let i = 0; i < peaks.length; i++) {
           const x = (i / peaks.length) * durFrames * px;
           if (x > totalW) break;
           const h = Math.max(1, peaks[i] * 28);
-          wc.fillRect(x, midY - h / 2, Math.max(1, (durFrames * px) / peaks.length - 0.3), h);
+          wc.fillRect(x, 16 - h / 2, Math.max(1, (durFrames * px) / peaks.length - 0.3), h);
         }
       } else {
         wfRow.classList.add('hidden');
       }
 
-      // Tracks & Headers
       const tracksEl = document.getElementById('timelineTracks');
       tracksEl.innerHTML = '';
-
       const headersEl = document.getElementById('timelineHeaders');
       headersEl.innerHTML = '';
 
@@ -925,7 +1571,6 @@
         headersEl.appendChild(wh);
       }
 
-      // AviUtl-style layer rows: multiple objects can share one layer.
       const layerGroups = new Map();
       [...state.objects].forEach((obj, order) => {
         const layerNo = Math.max(1, parseInt(obj.layer, 10) || 1);
@@ -936,7 +1581,6 @@
       let renderedRows = 0;
       sortedLayers.forEach(layerNo => {
         const entries = layerGroups.get(layerNo).sort((a, b) => a.order - b.order);
-        // Put overlapping clips on separate visual lanes, while retaining the same logical layer.
         const lanes = [];
         entries.forEach(entry => {
           let lane = lanes.findIndex(end => end <= entry.obj.startFrame);
@@ -966,11 +1610,16 @@
           clip.style.width = Math.max(12, (obj.endFrame - obj.startFrame) * px) + 'px';
           clip.style.top = (4 + lane * 30) + 'px';
           clip.style.background = bg;
-          clip.innerHTML = `<div class="clip-handle left" data-mode="left"></div><span class="px-1.5 pointer-events-none truncate">${obj.flipX ? '⇄ ' : ''}${obj.name} <span class="opacity-70 text-[9px]">E:${obj.easing}</span></span><div class="clip-handle right" data-mode="right"></div>`;
+
+          const kfs = ensureKeyframes(obj).filter(k => k.frame > obj.startFrame && k.frame < obj.endFrame);
+          const diamonds = kfs.map(k => `<div class="kf-diamond" style="left:${(k.frame - obj.startFrame) * px}px"></div>`).join('');
+
+          clip.innerHTML = `<div class="clip-handle left" data-mode="left"></div><span class="px-1.5 pointer-events-none truncate">${obj.flipX ? '⇄ ' : ''}${obj.name}<span class="text-[#ffd166] text-[9px]">${getEffectBadges(obj)}</span></span>${diamonds}<div class="clip-handle right" data-mode="right"></div>`;
           clip.addEventListener('mousedown', e => {
-            e.stopPropagation(); state.selectedId = obj.id;
-            const mode = e.target.dataset.mode || 'move';
-            startClipDrag(e, obj, mode); renderAll();
+            e.stopPropagation();
+            state.selectedId = obj.id;
+            startClipDrag(e, obj, e.target.dataset.mode || 'move');
+            renderAll();
           });
           row.appendChild(clip);
         });
@@ -978,7 +1627,6 @@
         renderedRows += rowHeight;
       });
 
-      // BPM Grid Overlay Canvas
       const bpmCanvas = document.getElementById('bpmGridCanvas');
       const totalH = (state.audio && state.audio.peaks ? 32 : 0) + Math.max(120, renderedRows);
       bpmCanvas.width = totalW;
@@ -996,34 +1644,23 @@
           const isBar = ((b % 4) + 4) % 4 === 0;
           bc.strokeStyle = isBar ? 'rgba(255, 209, 102, 0.35)' : 'rgba(255, 255, 255, 0.09)';
           bc.lineWidth = isBar ? 1.5 : 1;
-          bc.beginPath();
-          bc.moveTo(x, 0);
-          bc.lineTo(x, totalH);
-          bc.stroke();
+          bc.beginPath(); bc.moveTo(x, 0); bc.lineTo(x, totalH); bc.stroke();
         }
       }
-
       updatePlayhead();
     }
 
     function updatePlayhead() {
-      const ph = document.getElementById('playhead');
-      ph.style.left = (state.currentFrame * state.pxPerFrame) + 'px';
+      document.getElementById('playhead').style.left = (state.currentFrame * state.pxPerFrame) + 'px';
       document.getElementById('lblCurrentFrame').textContent = Number(state.currentFrame).toFixed(2).replace(/\.00$/, '');
       document.getElementById('lblTotalFrames').textContent = state.totalFrames;
     }
 
     let clipDragState = null;
     function startClipDrag(e, obj, mode) {
-      clipDragState = {
-        obj,
-        mode,
-        startX: e.clientX,
-        origStart: obj.startFrame,
-        origEnd: obj.endFrame
-      };
+      pushHistory();
+      clipDragState = { obj, mode, startX: e.clientX, origStart: obj.startFrame, origEnd: obj.endFrame };
     }
-
     window.addEventListener('mousemove', (e) => {
       if (!clipDragState) return;
       const df = (e.clientX - clipDragState.startX) / state.pxPerFrame;
@@ -1031,14 +1668,15 @@
       const snapFrame = (f) => {
         if (!state.bpmSnap || state.bpm <= 0) return Number(f.toFixed(2));
         const fpb = (FPS * 60) / state.bpm;
-        const beat = Math.round((f - state.bpmOffsetFrames) / fpb);
-        return Math.max(0, Number((state.bpmOffsetFrames + beat * fpb).toFixed(2)));
+        return Math.max(0, Number((state.bpmOffsetFrames + Math.round((f - state.bpmOffsetFrames) / fpb) * fpb).toFixed(2)));
       };
       if (mode === 'move') {
         const len = origEnd - origStart;
         const ns = Math.max(0, snapFrame(origStart + df));
+        const shift = ns - obj.startFrame;
         obj.startFrame = ns;
         obj.endFrame = Number((ns + len).toFixed(2));
+        ensureKeyframes(obj).forEach(k => { k.frame = Number((k.frame + shift).toFixed(2)); });
       } else if (mode === 'left') {
         obj.startFrame = Math.max(0, Math.min(origEnd - 2, snapFrame(origStart + df)));
       } else if (mode === 'right') {
@@ -1050,14 +1688,11 @@
     });
     window.addEventListener('mouseup', () => { clipDragState = null; });
 
-    // Ruler scrubbing
     let isScrubbing = false;
     const rulerEl = document.getElementById('timelineRuler');
     function seekFromEvent(e) {
       const rect = rulerEl.getBoundingClientRect();
-      const x = Math.max(0, e.clientX - rect.left);
-      const f = Math.min(state.totalFrames, Math.max(0, x / state.pxPerFrame));
-      state.currentFrame = f;
+      state.currentFrame = Math.min(state.totalFrames, Math.max(0, (e.clientX - rect.left) / state.pxPerFrame));
       updatePlayhead();
       renderStage();
     }
@@ -1065,13 +1700,8 @@
     window.addEventListener('mousemove', (e) => { if (isScrubbing) seekFromEvent(e); });
     window.addEventListener('mouseup', () => { isScrubbing = false; });
 
-    // Sync vertical scroll between timeline tracks & headers
     const timelineScrollEl = document.getElementById('timelineScroll');
-    timelineScrollEl.addEventListener('scroll', (e) => {
-      document.getElementById('timelineHeaders').scrollTop = e.target.scrollTop;
-    });
-
-    // Horizontal scrolling on timeline via mouse wheel
+    timelineScrollEl.addEventListener('scroll', (e) => { document.getElementById('timelineHeaders').scrollTop = e.target.scrollTop; });
     timelineScrollEl.addEventListener('wheel', (e) => {
       if (Math.abs(e.deltaY) > 0 && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
@@ -1080,7 +1710,12 @@
     }, { passive: false });
 
     function renderAll() {
-      state.objects.forEach(o => { if (!Number.isFinite(Number(o.layer))) o.layer = 1; });
+      state.objects.forEach(o => {
+        if (!Number.isFinite(Number(o.layer))) o.layer = 1;
+        ensureEffects(o);
+        ensureScratchFx(o);
+        ensureKeyframes(o);
+      });
       renderLayerList();
       syncInspectorValues();
       renderTimeline();
@@ -1088,23 +1723,12 @@
     }
 
     /*************************************************************************
-     * 6. PLAYBACK LOOP (Fixed 30fps)
+     * 6. PLAYBACK LOOP
      *************************************************************************/
-    let rafId = null;
-    let lastTime = 0;
-    let accumulator = 0;
-
-    let audioCtx = null;
-    let audioSourceNode = null;
-
+    let rafId = null, lastTime = 0, audioCtx = null, audioSourceNode = null;
     function stopAudioPlayback() {
-      if (audioSourceNode) {
-        try { audioSourceNode.stop(); } catch {}
-        audioSourceNode.disconnect();
-        audioSourceNode = null;
-      }
+      if (audioSourceNode) { try { audioSourceNode.stop(); } catch {} audioSourceNode.disconnect(); audioSourceNode = null; }
     }
-
     function startAudioPlayback(offsetSec) {
       stopAudioPlayback();
       if (!state.audio || !state.audio.audioBuffer) return;
@@ -1113,11 +1737,9 @@
       const src = audioCtx.createBufferSource();
       src.buffer = state.audio.audioBuffer;
       src.connect(audioCtx.destination);
-      const safeOffset = Math.max(0, Math.min(state.audio.durationSec, offsetSec));
-      src.start(0, safeOffset);
+      src.start(0, Math.max(0, Math.min(state.audio.durationSec, offsetSec)));
       audioSourceNode = src;
     }
-
     function togglePlayback() {
       state.isPlaying = !state.isPlaying;
       document.getElementById('playIcon').textContent = state.isPlaying ? '⏸' : '▶';
@@ -1126,21 +1748,16 @@
         if (state.currentFrame >= state.totalFrames) state.currentFrame = 0;
         startAudioPlayback(state.currentFrame / FPS);
         lastTime = performance.now();
-        accumulator = 0;
         rafId = requestAnimationFrame(tick);
       } else {
         stopAudioPlayback();
         if (rafId) cancelAnimationFrame(rafId);
       }
     }
-
     function tick(now) {
       if (!state.isPlaying) return;
-      // Advance in fractional frames using real elapsed time. This keeps the
-      // playhead visually smooth instead of stepping once per source frame.
-      const dt = Math.max(0, (now - lastTime) / 1000);
+      state.currentFrame += Math.max(0, (now - lastTime) / 1000) * FPS;
       lastTime = now;
-      state.currentFrame += dt * FPS;
       if (state.currentFrame >= state.totalFrames) {
         state.currentFrame = state.totalFrames > 0 ? state.currentFrame % state.totalFrames : 0;
         if (state.isPlaying) startAudioPlayback(state.currentFrame / FPS);
@@ -1151,30 +1768,173 @@
     }
 
     /*************************************************************************
-     * 7. EVENT WIRING
+     * 7. EVENT WIRING (TABS, CAMERA, PLUGINS, OBJECTS)
      *************************************************************************/
-    document.getElementById('btnPlayPause').addEventListener('click', togglePlayback);
-    document.getElementById('btnToStart').addEventListener('click', () => {
-      state.currentFrame = 0;
-      updatePlayhead();
-      renderStage();
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const t = btn.dataset.tab;
+        document.getElementById('tab-object').classList.toggle('hidden', t !== 'object');
+        document.getElementById('tab-effects').classList.toggle('hidden', t !== 'effects');
+        document.getElementById('tab-camera').classList.toggle('hidden', t !== 'camera');
+      });
     });
+
+    // Camera bindings
+    const bindCam = (id, key, isNum = false) => {
+      document.getElementById(id).addEventListener('input', e => {
+        state.camera[key] = isNum ? (parseFloat(e.target.value) || 0) : e.target.value;
+        renderStage();
+      });
+    };
+    document.getElementById('camEnabled').addEventListener('change', e => { state.camera.enabled = e.target.checked; renderStage(); });
+    bindCam('camStartFrame', 'startFrame', true);
+    bindCam('camEndFrame', 'endFrame', true);
+    bindCam('camEasing', 'easing');
+    bindCam('camXStart', 'xStart', true);
+    bindCam('camXEnd', 'xEnd', true);
+    bindCam('camYStart', 'yStart', true);
+    bindCam('camYEnd', 'yEnd', true);
+    bindCam('camZoomStart', 'zoomStart', true);
+    bindCam('camZoomEnd', 'zoomEnd', true);
+    bindCam('camRotStart', 'rotStart', true);
+    bindCam('camRotEnd', 'rotEnd', true);
+    document.getElementById('btnResetCamera').addEventListener('click', () => {
+      state.camera = createDefaultCamera();
+      state.camera.endFrame = state.totalFrames;
+      syncCameraInputs();
+      renderStage();
+      showToast('カメラ値をリセットしました');
+    });
+
+    // Add Keyframe
+    document.getElementById('btnAddKeyframe').addEventListener('click', () => {
+      const obj = getSelectedObj();
+      if (!obj) return;
+      const f = Math.round(state.currentFrame);
+      if (f <= obj.startFrame || f >= obj.endFrame) {
+        showToast('再生ヘッドをオブジェクトの範囲内に合わせてください', true);
+        return;
+      }
+      pushHistory();
+      const st = evalObjectAtFrame(obj, f, false);
+      const kfs = ensureKeyframes(obj);
+      const existing = kfs.find(k => k.frame === f);
+      const data = {
+        frame: f,
+        x: Number(st.x.toFixed(1)), y: Number(st.y.toFixed(1)),
+        scale: Number(st.scale.toFixed(1)), rot: Number(st.rot.toFixed(1)),
+        ghost: Number(st.ghost.toFixed(1)), easing: obj.easing || '0'
+      };
+      if (existing) Object.assign(existing, data);
+      else kfs.push(data);
+      kfs.sort((a, b) => a.frame - b.frame);
+      renderKeyframeList(obj);
+      renderTimeline();
+      showToast(`中間点（${f}f）を追加しました`);
+    });
+
+    // Plugin Manager UI
+    const SAMPLE_PLUGIN_CODE = `// サンプル: ふわふわ浮遊エフェクト & 独自イージング
+PVStudio.registerEffect({
+  id: 'float',
+  name: 'ふわふわ (Float)',
+  badge: '浮',
+  params: [
+    { key: 'amp', label: '揺れ幅(px)', default: 18 },
+    { key: 'speed', label: '速度', default: 0.15 }
+  ],
+  apply(st, ctx, params) {
+    st.y += Math.sin(ctx.localFrame * params.speed) * params.amp;
+    st.rot += Math.cos(ctx.localFrame * params.speed) * 4;
+    return st;
+  }
+});
+
+PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しました！');`;
+
+    function renderPluginList() {
+      const el = document.getElementById('pluginList');
+      if (pluginRegistry.scripts.length === 0) {
+        el.innerHTML = '<div class="text-[10px] text-[#777] py-2">まだ登録されたスクリプトはありません</div>';
+        return;
+      }
+      el.innerHTML = '';
+      pluginRegistry.scripts.forEach((sc, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-[#17171c] border border-[#3a3a45] rounded px-2 py-1.5';
+        row.innerHTML = `
+          <span class="truncate text-[#e2d4ff]">${sc.name}</span>
+          <button class="btn text-[10px] text-[#ff6b6b] hover:underline ml-2">削除</button>
+        `;
+        row.querySelector('button').addEventListener('click', () => {
+          pluginRegistry.scripts.splice(idx, 1);
+          renderPluginList();
+          showToast('スクリプトを一覧から削除しました（再読込で完全解除）');
+        });
+        el.appendChild(row);
+      });
+    }
+
+    function executePluginScript(code, name = 'カスタムスクリプト') {
+      try {
+        const fn = new Function('PVStudio', code);
+        fn(PVStudio);
+        pluginRegistry.scripts.push({ id: 'sc_' + Date.now(), name, code, enabled: true });
+        renderPluginList();
+        renderEffectsTab();
+        renderTimeline();
+        renderStage();
+        showToast(`スクリプト「${name}」を実行・登録しました`);
+      } catch (err) {
+        console.error(err);
+        showToast(`スクリプトエラー: ${err.message}`, true);
+      }
+    }
+
+    document.getElementById('btnOpenPluginManager').addEventListener('click', () => {
+      renderPluginList();
+      const m = document.getElementById('pluginModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    });
+    document.getElementById('btnClosePluginModal').addEventListener('click', () => {
+      const m = document.getElementById('pluginModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+    document.getElementById('btnInsertSamplePlugin').addEventListener('click', () => {
+      document.getElementById('pluginCodeEditor').value = SAMPLE_PLUGIN_CODE;
+    });
+    document.getElementById('btnRunPluginCode').addEventListener('click', () => {
+      const code = document.getElementById('pluginCodeEditor').value.trim();
+      if (!code) return;
+      executePluginScript(code, `Script_${pluginRegistry.scripts.length + 1}`);
+    });
+    document.getElementById('pluginFileInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const code = await f.text();
+      document.getElementById('pluginCodeEditor').value = code;
+      executePluginScript(code, f.name);
+      e.target.value = '';
+    });
+
+    // Basic controls
+    document.getElementById('btnUndo').addEventListener('click', undo);
+    document.getElementById('btnRedo').addEventListener('click', redo);
+    document.getElementById('btnPlayPause').addEventListener('click', togglePlayback);
+    document.getElementById('btnToStart').addEventListener('click', () => { state.currentFrame = 0; updatePlayhead(); renderStage(); });
     document.getElementById('totalFramesInput').addEventListener('change', (e) => {
       state.totalFrames = Math.max(30, parseInt(e.target.value, 10) || 240);
       renderTimeline();
       updatePlayhead();
     });
-    document.getElementById('projectNameInput').addEventListener('input', (e) => {
-      state.projectName = e.target.value.trim() || 'pv_project';
-    });
-    document.getElementById('stageBgColorInput').addEventListener('input', (e) => {
-      state.stageBgColor = e.target.value;
-      renderStage();
-    });
-    document.getElementById('chkGrid').addEventListener('change', (e) => {
-      state.showGrid = e.target.checked;
-      renderStage();
-    });
+    document.getElementById('projectNameInput').addEventListener('input', (e) => { state.projectName = e.target.value.trim() || 'pv_project'; });
+    document.getElementById('stageBgColorInput').addEventListener('input', (e) => { state.stageBgColor = e.target.value; renderStage(); });
+    document.getElementById('chkGrid').addEventListener('change', (e) => { state.showGrid = e.target.checked; renderStage(); });
     document.getElementById('btnZoomIn').addEventListener('click', () => {
       state.pxPerFrame = Math.min(20, state.pxPerFrame + 2);
       document.getElementById('lblZoom').textContent = Math.round((state.pxPerFrame / 6) * 100) + '%';
@@ -1185,25 +1945,11 @@
       document.getElementById('lblZoom').textContent = Math.round((state.pxPerFrame / 6) * 100) + '%';
       renderTimeline();
     });
+    document.getElementById('chkBpmGrid').addEventListener('change', (e) => { state.showBpmGrid = e.target.checked; renderTimeline(); });
+    document.getElementById('bpmInput').addEventListener('input', (e) => { const v = parseFloat(e.target.value); if (v > 0) { state.bpm = v; renderTimeline(); } });
+    document.getElementById('bpmOffsetInput').addEventListener('input', (e) => { state.bpmOffsetFrames = parseInt(e.target.value, 10) || 0; renderTimeline(); });
+    document.getElementById('chkBpmSnap').addEventListener('change', (e) => { state.bpmSnap = e.target.checked; });
 
-    // BPM Grid controls
-    document.getElementById('chkBpmGrid').addEventListener('change', (e) => {
-      state.showBpmGrid = e.target.checked;
-      renderTimeline();
-    });
-    document.getElementById('bpmInput').addEventListener('input', (e) => {
-      const v = parseFloat(e.target.value);
-      if (v > 0) { state.bpm = v; renderTimeline(); }
-    });
-    document.getElementById('bpmOffsetInput').addEventListener('input', (e) => {
-      state.bpmOffsetFrames = parseInt(e.target.value, 10) || 0;
-      renderTimeline();
-    });
-    document.getElementById('chkBpmSnap').addEventListener('change', (e) => {
-      state.bpmSnap = e.target.checked;
-    });
-
-    // MP3 / WAV Audio Loader
     function extractPeaks(audioBuffer, numBuckets = 600) {
       const ch = audioBuffer.getChannelData(0);
       const step = Math.max(1, Math.floor(ch.length / numBuckets));
@@ -1228,15 +1974,11 @@
         const bytesCopy = new Uint8Array(arrBuf.slice(0));
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const decoded = await audioCtx.decodeAudioData(arrBuf.slice(0));
-        const peaks = extractPeaks(decoded, 800);
         state.audio = {
-          name: file.name,
-          bytes: bytesCopy,
-          audioBuffer: decoded,
+          name: file.name, bytes: bytesCopy, audioBuffer: decoded,
           mime: file.type || (file.name.toLowerCase().endsWith('.wav') ? 'audio/wav' : 'audio/mpeg'),
           ext: file.name.toLowerCase().endsWith('.wav') ? 'wav' : 'mp3',
-          durationSec: decoded.duration,
-          peaks
+          durationSec: decoded.duration, peaks: extractPeaks(decoded, 800)
         };
         const audioFrames = Math.ceil(decoded.duration * FPS);
         if (audioFrames > state.totalFrames) {
@@ -1245,10 +1987,9 @@
         }
         document.getElementById('audioFileName').textContent = file.name;
         const bar = document.getElementById('audioInfoBar');
-        bar.classList.remove('hidden');
-        bar.classList.add('flex');
+        bar.classList.remove('hidden'); bar.classList.add('flex');
         renderTimeline();
-        showToast(`音声を読み込みました（${decoded.duration.toFixed(1)}秒 / ${file.name}）`);
+        showToast(`音声を読み込みました（${decoded.duration.toFixed(1)}秒）`);
       } catch (err) {
         console.error(err);
         showToast('音声の読み込みに失敗しました', true);
@@ -1257,56 +1998,48 @@
     });
 
     document.getElementById('btnClearAudio').addEventListener('click', () => {
-      stopAudioPlayback();
-      state.audio = null;
+      stopAudioPlayback(); state.audio = null;
       const bar = document.getElementById('audioInfoBar');
-      bar.classList.add('hidden');
-      bar.classList.remove('flex');
-      renderTimeline();
-      showToast('音声を解除しました');
+      bar.classList.add('hidden'); bar.classList.remove('flex');
+      renderTimeline(); showToast('音声を解除しました');
     });
 
-    // Add Text
     document.getElementById('btnAddText').addEventListener('click', () => {
+      pushHistory();
       const id = 'obj_' + (nextIdCounter++);
       const sf = state.currentFrame;
       state.objects.push({
-        id, name: `テキスト${nextIdCounter}`, type: 'text',
+        id, name: `テキスト${nextIdCounter}`, type: 'text', layer: 1,
         textContent: '新しいテキスト', textColor: '#ffffff', fontSize: 40,
-        startFrame: sf, endFrame: Math.min(state.totalFrames, sf + 60),
-        easing: '0',
-        xStart: 0, xEnd: 0, yStart: 0, yEnd: 0,
-        scaleStart: 100, scaleEnd: 100,
-        rotStart: 0, rotEnd: 0,
-        ghostStart: 0, ghostEnd: 0
+        startFrame: sf, endFrame: Math.min(state.totalFrames, sf + 60), easing: '0',
+        xStart: 0, xEnd: 0, yStart: 0, yEnd: 0, scaleStart: 100, scaleEnd: 100,
+        rotStart: 0, rotEnd: 0, ghostStart: 0, ghostEnd: 0,
+        keyframes: [], effects: createDefaultEffects(), scratchFx: createDefaultScratchFx(), pluginFx: {}
       });
       state.selectedId = id;
       renderAll();
     });
 
-    // Add Shape
     document.querySelectorAll('.btnAddShape').forEach(btn => {
       btn.addEventListener('click', () => {
+        pushHistory();
         const shapeType = btn.dataset.shape;
         const label = shapeType === 'rect' ? '四角' : (shapeType === 'circle' ? '円' : '星');
         const id = 'obj_' + (nextIdCounter++);
         const sf = state.currentFrame;
         state.objects.push({
-          id, name: `${label}${nextIdCounter}`, type: 'shape',
+          id, name: `${label}${nextIdCounter}`, type: 'shape', layer: 1,
           shapeType, shapeColor: '#ff6b6b', shapeSize: 100,
-          startFrame: sf, endFrame: Math.min(state.totalFrames, sf + 60),
-          easing: '0',
-          xStart: 0, xEnd: 0, yStart: 0, yEnd: 0,
-          scaleStart: 100, scaleEnd: 100,
-          rotStart: 0, rotEnd: 0,
-          ghostStart: 0, ghostEnd: 0
+          startFrame: sf, endFrame: Math.min(state.totalFrames, sf + 60), easing: '0',
+          xStart: 0, xEnd: 0, yStart: 0, yEnd: 0, scaleStart: 100, scaleEnd: 100,
+          rotStart: 0, rotEnd: 0, ghostStart: 0, ghostEnd: 0,
+          keyframes: [], effects: createDefaultEffects(), scratchFx: createDefaultScratchFx(), pluginFx: {}
         });
         state.selectedId = id;
         renderAll();
       });
     });
 
-    // Add Image
     document.getElementById('imageFileInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -1315,27 +2048,23 @@
         const dataUrl = reader.result;
         const img = new Image();
         img.onload = () => {
+          pushHistory();
           const id = 'obj_' + (nextIdCounter++);
-          // Fit nicely inside 480x360 while keeping ratio
           let iw = img.naturalWidth, ih = img.naturalHeight;
           const maxDim = 220;
           if (iw > maxDim || ih > maxDim) {
             const ratio = Math.min(maxDim / iw, maxDim / ih);
-            iw = Math.round(iw * ratio);
-            ih = Math.round(ih * ratio);
+            iw = Math.round(iw * ratio); ih = Math.round(ih * ratio);
           }
           const sf = state.currentFrame;
           imageCache.set(id, img);
           state.objects.push({
-            id, name: file.name.replace(/\.[^/.]+$/, ''), type: 'image',
-            imageDataUrl: dataUrl, imageMime: file.type || 'image/png',
-            imgWidth: iw, imgHeight: ih,
-            startFrame: sf, endFrame: Math.min(state.totalFrames, sf + 90),
-            easing: '0',
-            xStart: 0, xEnd: 0, yStart: 0, yEnd: 0,
-            scaleStart: 100, scaleEnd: 100,
-            rotStart: 0, rotEnd: 0,
-            ghostStart: 0, ghostEnd: 0
+            id, name: file.name.replace(/\.[^/.]+$/, ''), type: 'image', layer: 1,
+            imageDataUrl: dataUrl, imageMime: file.type || 'image/png', imgWidth: iw, imgHeight: ih,
+            startFrame: sf, endFrame: Math.min(state.totalFrames, sf + 90), easing: '0',
+            xStart: 0, xEnd: 0, yStart: 0, yEnd: 0, scaleStart: 100, scaleEnd: 100,
+            rotStart: 0, rotEnd: 0, ghostStart: 0, ghostEnd: 0,
+            keyframes: [], effects: createDefaultEffects(), scratchFx: createDefaultScratchFx(), pluginFx: {}
           });
           state.selectedId = id;
           renderAll();
@@ -1344,255 +2073,6 @@
         img.src = dataUrl;
       };
       reader.readAsDataURL(file);
-      e.target.value = '';
-    });
-
-
-    /*************************************************************************
-     * 7.5. RPPtoEXO (.exo) IMPORTER (左右反転対応)
-     *************************************************************************/
-    function parseExoToObjects(text) {
-      const lines = text.split(/\r?\n/);
-      const sections = {};
-      let currentSection = null;
-
-      for (const raw of lines) {
-        const line = raw.trim();
-        if (!line) continue;
-        const m = line.match(/^\[([^\]]+)\]$/);
-        if (m) {
-          currentSection = m[1];
-          if (!sections[currentSection]) sections[currentSection] = {};
-          continue;
-        }
-        if (currentSection) {
-          const eq = line.indexOf('=');
-          if (eq !== -1) {
-            const k = line.slice(0, eq).trim();
-            const v = line.slice(eq + 1).trim();
-            sections[currentSection][k] = v;
-          }
-        }
-      }
-
-      const exedit = sections['exedit'] || {};
-      const exoRate = parseFloat(exedit.rate) || 30;
-      const scaleFactor = FPS / exoRate;
-
-      // Group sub-sections (e.g. "0", "0.0", "0.1") by numeric object index
-      const objMap = new Map();
-      for (const [secName, data] of Object.entries(sections)) {
-        const m = secName.match(/^(\d+)(?:\.(\d+))?$/);
-        if (!m) continue;
-        const idx = parseInt(m[1], 10);
-        if (!objMap.has(idx)) {
-          objMap.set(idx, { main: null, subs: [] });
-        }
-        if (m[2] === undefined) {
-          objMap.get(idx).main = data;
-        } else {
-          objMap.get(idx).subs.push(data);
-        }
-      }
-
-      const sortedIndices = [...objMap.keys()].sort((a, b) => a - b);
-      const created = [];
-      let maxEndFrame = state.totalFrames;
-
-      for (const idx of sortedIndices) {
-        const { main, subs } = objMap.get(idx);
-        if (!main) continue;
-
-        const exoStart = parseInt(main.start, 10);
-        const exoEnd = parseInt(main.end, 10);
-        if (isNaN(exoStart) || isNaN(exoEnd)) continue;
-
-        const startFrame = Math.max(0, Math.round((exoStart - 1) * scaleFactor));
-        const endFrame = Math.max(startFrame + 1, Math.round(exoEnd * scaleFactor));
-        if (endFrame > maxEndFrame) maxEndFrame = endFrame;
-
-        // Detect 左右反転 from any sub-section (AviUtl "_name=反転" with "左右反転=1")
-        let flipX = false;
-        let textPreview = '';
-        for (const sub of subs) {
-          if (sub._name === '反転' || sub['左右反転'] !== undefined) {
-            if (sub['左右反転'] === '1' || sub['左右反転'] === 'true') {
-              flipX = true;
-            }
-          }
-          if (sub._name === 'テキスト' && sub.text) {
-            textPreview = `EXO #${idx}`;
-          }
-        }
-
-        const id = 'obj_' + (nextIdCounter++);
-        created.push({
-          id,
-          name: `EXO_${idx}${flipX ? ' [反転]' : ''}`,
-          layer: Math.max(1, parseInt(main.layer, 10) || 1),
-          type: 'text',
-          textContent: textPreview || (flipX ? '◀ 反転' : '通常 ▶'),
-          textColor: flipX ? '#ff6b6b' : '#4f8cff',
-          fontSize: 42,
-          startFrame,
-          endFrame,
-          easing: '0',
-          xStart: 0, xEnd: 0,
-          yStart: 0, yEnd: 0,
-          scaleStart: 100, scaleEnd: 100,
-          rotStart: 0, rotEnd: 0,
-          ghostStart: 0, ghostEnd: 0,
-          flipX
-        });
-      }
-
-      return { created, maxEndFrame, exoRate };
-    }
-
-    let pendingExoImport = null;
-
-    function finalizeExoImport(targetImageObj) {
-      if (!pendingExoImport) return;
-      const { created, maxEndFrame, exoRate } = pendingExoImport;
-      pendingExoImport = null;
-
-      if (targetImageObj) {
-        created.forEach(obj => {
-          obj.type = 'image';
-          obj.imageDataUrl = targetImageObj.imageDataUrl;
-          obj.imageMime = targetImageObj.imageMime;
-          obj.imgWidth = targetImageObj.imgWidth;
-          obj.imgHeight = targetImageObj.imgHeight;
-          const cached = imageCache.get(targetImageObj.id);
-          if (cached) imageCache.set(obj.id, cached);
-        });
-      }
-
-      state.objects.push(...created);
-      if (maxEndFrame > state.totalFrames) {
-        state.totalFrames = Math.min(3600, maxEndFrame);
-        document.getElementById('totalFramesInput').value = state.totalFrames;
-      }
-      state.selectedId = created[0].id;
-      renderAll();
-
-      const modal = document.getElementById('exoTargetModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-
-      const flippedCount = created.filter(o => o.flipX).length;
-      const imgNote = targetImageObj ? ` / 画像: ${targetImageObj.name}` : '';
-      showToast(`EXOを読み込みました（計${created.length}件 / 左右反転${flippedCount}件 / ${exoRate}fps→30fps${imgNote}）`);
-    }
-
-    function openExoTargetModal(parsed) {
-      pendingExoImport = parsed;
-      const modal = document.getElementById('exoTargetModal');
-      const sel = document.getElementById('exoExistingImageSelect');
-      const summary = document.getElementById('exoModalSummary');
-      const flippedCount = parsed.created.filter(o => o.flipX).length;
-      summary.textContent = `検出: ${parsed.created.length}件（うち左右反転 ${flippedCount}件 / ${parsed.exoRate}fps→30fps）`;
-
-      const imageObjs = state.objects.filter(o => o.type === 'image' && o.imageDataUrl);
-      sel.innerHTML = '';
-      if (imageObjs.length === 0) {
-        const opt = document.createElement('option');
-        opt.value = '';
-        opt.textContent = '（読み込まれている画像レイヤーがありません）';
-        sel.appendChild(opt);
-        document.getElementById('btnExoApplyExisting').disabled = true;
-        document.getElementById('btnExoApplyExisting').classList.add('opacity-50');
-      } else {
-        imageObjs.forEach(o => {
-          const opt = document.createElement('option');
-          opt.value = o.id;
-          opt.textContent = `${o.name} (${o.imgWidth}×${o.imgHeight})`;
-          sel.appendChild(opt);
-        });
-        document.getElementById('btnExoApplyExisting').disabled = false;
-        document.getElementById('btnExoApplyExisting').classList.remove('opacity-50');
-      }
-
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    document.getElementById('btnCloseExoModal').addEventListener('click', () => {
-      pendingExoImport = null;
-      const modal = document.getElementById('exoTargetModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    });
-
-    document.getElementById('btnExoUseText').addEventListener('click', () => {
-      finalizeExoImport(null);
-    });
-
-    document.getElementById('btnExoApplyExisting').addEventListener('click', () => {
-      const id = document.getElementById('exoExistingImageSelect').value;
-      const target = state.objects.find(o => o.id === id && o.type === 'image');
-      if (!target) return;
-      finalizeExoImport(target);
-    });
-
-    document.getElementById('exoNewImageInput').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file || !pendingExoImport) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = reader.result;
-        const img = new Image();
-        img.onload = () => {
-          let iw = img.naturalWidth, ih = img.naturalHeight;
-          const maxDim = 220;
-          if (iw > maxDim || ih > maxDim) {
-            const ratio = Math.min(maxDim / iw, maxDim / ih);
-            iw = Math.round(iw * ratio);
-            ih = Math.round(ih * ratio);
-          }
-          const tempId = 'exo_img_' + (nextIdCounter++);
-          imageCache.set(tempId, img);
-          finalizeExoImport({
-            id: tempId,
-            name: file.name.replace(/\.[^/.]+$/, ''),
-            imageDataUrl: dataUrl,
-            imageMime: file.type || 'image/png',
-            imgWidth: iw,
-            imgHeight: ih
-          });
-        };
-        img.src = dataUrl;
-      };
-      reader.readAsDataURL(file);
-      e.target.value = '';
-    });
-
-    document.getElementById('exoFileInput').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const buf = reader.result;
-          // RPPtoEXO outputs Shift-JIS (cp932) by default
-          let text;
-          try {
-            text = new TextDecoder('shift-jis').decode(buf);
-          } catch {
-            text = new TextDecoder('utf-8').decode(buf);
-          }
-          const parsed = parseExoToObjects(text);
-          if (parsed.created.length === 0) {
-            showToast('有効なオブジェクトが見つかりませんでした', true);
-            return;
-          }
-          openExoTargetModal(parsed);
-        } catch (err) {
-          console.error(err);
-          showToast('EXOの読み込みに失敗しました', true);
-        }
-      };
-      reader.readAsArrayBuffer(file);
       e.target.value = '';
     });
 
@@ -1625,10 +2105,7 @@
     bindProp('propGhostStart', 'ghostStart', true);
     bindProp('propGhostEnd', 'ghostEnd', true);
     document.getElementById('propFlipX').addEventListener('change', (e) => {
-      const obj = getSelectedObj();
-      if (!obj) return;
-      obj.flipX = e.target.checked;
-      renderStage();
+      const obj = getSelectedObj(); if (!obj) return; obj.flipX = e.target.checked; renderStage();
     });
     bindProp('propTextContent', 'textContent');
     bindProp('propTextColor', 'textColor');
@@ -1636,43 +2113,46 @@
     bindProp('propShapeColor', 'shapeColor');
     bindProp('propShapeSize', 'shapeSize', true);
 
-    // Ctrl/Cmd+C copies the selected item; Ctrl/Cmd+V pastes a fresh duplicate.
+    // Keyboard Shortcuts
     let copiedObject = null;
-    function copySelectedObject() {
-      const obj = getSelectedObj();
-      if (!obj) return;
-      copiedObject = JSON.parse(JSON.stringify(obj));
-      showToast('オブジェクトをコピーしました');
-    }
-    function pasteCopiedObject() {
-      if (!copiedObject) return;
-      const copy = JSON.parse(JSON.stringify(copiedObject));
-      copy.id = 'obj_' + (nextIdCounter++);
-      copy.name = (copy.name || 'オブジェクト') + ' (コピー)';
-      copy.startFrame = Math.min(state.totalFrames - 1, (Number(copy.startFrame) || 0) + 5);
-      copy.endFrame = Math.min(state.totalFrames, Math.max(copy.startFrame + 1, (Number(copy.endFrame) || copy.startFrame + 1) + 5));
-      if (copy.type === 'image') {
-        const source = state.objects.find(o => o.id === copiedObject.id);
-        const cached = source && imageCache.get(source.id);
-        if (cached) imageCache.set(copy.id, cached);
-      }
-      state.objects.push(copy);
-      state.selectedId = copy.id;
-      renderAll();
-      showToast('オブジェクトを貼り付けました');
-    }
     window.addEventListener('keydown', e => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
       if (['input', 'textarea', 'select'].includes(tag)) return;
-      if (e.key.toLowerCase() === 'c') { e.preventDefault(); copySelectedObject(); }
-      if (e.key.toLowerCase() === 'v') { e.preventDefault(); pasteCopiedObject(); }
+      if (e.code === 'Space') { e.preventDefault(); togglePlayback(); return; }
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z') { e.preventDefault(); undo(); }
+      if (k === 'y') { e.preventDefault(); redo(); }
+      if (k === 'c') {
+        const obj = getSelectedObj(); if (!obj) return;
+        e.preventDefault();
+        copiedObject = JSON.parse(JSON.stringify(obj));
+        showToast('オブジェクトをコピーしました');
+      }
+      if (k === 'v' && copiedObject) {
+        e.preventDefault();
+        pushHistory();
+        const copy = JSON.parse(JSON.stringify(copiedObject));
+        copy.id = 'obj_' + (nextIdCounter++);
+        copy.name = (copy.name || 'オブジェクト') + ' (コピー)';
+        copy.startFrame = Math.min(state.totalFrames - 1, (Number(copy.startFrame) || 0) + 5);
+        copy.endFrame = Math.min(state.totalFrames, Math.max(copy.startFrame + 1, (Number(copy.endFrame) || copy.startFrame + 1) + 5));
+        if (copy.type === 'image') {
+          const source = state.objects.find(o => o.id === copiedObject.id);
+          const cached = source && imageCache.get(source.id);
+          if (cached) imageCache.set(copy.id, cached);
+        }
+        state.objects.push(copy);
+        state.selectedId = copy.id;
+        renderAll();
+        showToast('オブジェクトを貼り付けました');
+      }
     });
 
-    // Layer Up/Down/Duplicate/Delete
     document.getElementById('btnLayerUp').addEventListener('click', () => {
       const idx = state.objects.findIndex(o => o.id === state.selectedId);
       if (idx >= 0 && idx < state.objects.length - 1) {
+        pushHistory();
         const [item] = state.objects.splice(idx, 1);
         state.objects.splice(idx + 1, 0, item);
         renderAll();
@@ -1681,20 +2161,19 @@
     document.getElementById('btnLayerDown').addEventListener('click', () => {
       const idx = state.objects.findIndex(o => o.id === state.selectedId);
       if (idx > 0) {
+        pushHistory();
         const [item] = state.objects.splice(idx, 1);
         state.objects.splice(idx - 1, 0, item);
         renderAll();
       }
     });
     document.getElementById('btnDuplicate').addEventListener('click', () => {
-      const obj = getSelectedObj();
-      if (!obj) return;
+      const obj = getSelectedObj(); if (!obj) return;
+      pushHistory();
       const copy = JSON.parse(JSON.stringify(obj));
       copy.id = 'obj_' + (nextIdCounter++);
       copy.name = obj.name + ' (複製)';
-      if (obj.type === 'image' && imageCache.has(obj.id)) {
-        imageCache.set(copy.id, imageCache.get(obj.id));
-      }
+      if (obj.type === 'image' && imageCache.has(obj.id)) imageCache.set(copy.id, imageCache.get(obj.id));
       state.objects.push(copy);
       state.selectedId = copy.id;
       renderAll();
@@ -1702,6 +2181,7 @@
     document.getElementById('btnDelete').addEventListener('click', () => {
       const idx = state.objects.findIndex(o => o.id === state.selectedId);
       if (idx >= 0) {
+        pushHistory();
         state.objects.splice(idx, 1);
         state.selectedId = state.objects.length ? state.objects[state.objects.length - 1].id : null;
         renderAll();
@@ -1709,7 +2189,144 @@
     });
 
     /*************************************************************************
-     * 8. COMPACT MD5 (For valid Scratch 3.0 asset IDs)
+     * 7.5. EXO IMPORTER
+     *************************************************************************/
+    function parseExoToObjects(text) {
+      const lines = text.split(/\r?\n/);
+      const sections = {};
+      let currentSection = null;
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) continue;
+        const m = line.match(/^\[([^\]]+)\]$/);
+        if (m) { currentSection = m[1]; if (!sections[currentSection]) sections[currentSection] = {}; continue; }
+        if (currentSection) {
+          const eq = line.indexOf('=');
+          if (eq !== -1) sections[currentSection][line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+        }
+      }
+      const exedit = sections['exedit'] || {};
+      const exoRate = parseFloat(exedit.rate) || 30;
+      const scaleFactor = FPS / exoRate;
+      const objMap = new Map();
+      for (const [secName, data] of Object.entries(sections)) {
+        const m = secName.match(/^(\d+)(?:\.(\d+))?$/);
+        if (!m) continue;
+        const idx = parseInt(m[1], 10);
+        if (!objMap.has(idx)) objMap.set(idx, { main: null, subs: [] });
+        if (m[2] === undefined) objMap.get(idx).main = data;
+        else objMap.get(idx).subs.push(data);
+      }
+      const created = [];
+      let maxEndFrame = state.totalFrames;
+      [...objMap.keys()].sort((a, b) => a - b).forEach(idx => {
+        const { main, subs } = objMap.get(idx);
+        if (!main) return;
+        const exoStart = parseInt(main.start, 10), exoEnd = parseInt(main.end, 10);
+        if (isNaN(exoStart) || isNaN(exoEnd)) return;
+        const startFrame = Math.max(0, Math.round((exoStart - 1) * scaleFactor));
+        const endFrame = Math.max(startFrame + 1, Math.round(exoEnd * scaleFactor));
+        if (endFrame > maxEndFrame) maxEndFrame = endFrame;
+        let flipX = false, textPreview = '';
+        for (const sub of subs) {
+          if ((sub._name === '反転' || sub['左右反転'] !== undefined) && (sub['左右反転'] === '1' || sub['左右反転'] === 'true')) flipX = true;
+          if (sub._name === 'テキスト' && sub.text) textPreview = `EXO #${idx}`;
+        }
+        const id = 'obj_' + (nextIdCounter++);
+        created.push({
+          id, name: `EXO_${idx}${flipX ? ' [反転]' : ''}`, layer: Math.max(1, parseInt(main.layer, 10) || 1),
+          type: 'text', textContent: textPreview || (flipX ? '◀ 反転' : '通常 ▶'),
+          textColor: flipX ? '#ff6b6b' : '#4f8cff', fontSize: 42,
+          startFrame, endFrame, easing: '0', xStart: 0, xEnd: 0, yStart: 0, yEnd: 0,
+          scaleStart: 100, scaleEnd: 100, rotStart: 0, rotEnd: 0, ghostStart: 0, ghostEnd: 0, flipX,
+          keyframes: [], effects: createDefaultEffects(), scratchFx: createDefaultScratchFx(), pluginFx: {}
+        });
+      });
+      return { created, maxEndFrame, exoRate };
+    }
+    let pendingExoImport = null;
+    function finalizeExoImport(targetImageObj) {
+      if (!pendingExoImport) return;
+      pushHistory();
+      const { created, maxEndFrame, exoRate } = pendingExoImport;
+      pendingExoImport = null;
+      if (targetImageObj) {
+        created.forEach(obj => {
+          obj.type = 'image'; obj.imageDataUrl = targetImageObj.imageDataUrl; obj.imageMime = targetImageObj.imageMime;
+          obj.imgWidth = targetImageObj.imgWidth; obj.imgHeight = targetImageObj.imgHeight;
+          const cached = imageCache.get(targetImageObj.id);
+          if (cached) imageCache.set(obj.id, cached);
+        });
+      }
+      state.objects.push(...created);
+      if (maxEndFrame > state.totalFrames) {
+        state.totalFrames = Math.min(3600, maxEndFrame);
+        document.getElementById('totalFramesInput').value = state.totalFrames;
+      }
+      state.selectedId = created[0].id;
+      renderAll();
+      const m = document.getElementById('exoTargetModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      showToast(`EXOを読み込みました（計${created.length}件 / ${exoRate}fps→30fps）`);
+    }
+    function openExoTargetModal(parsed) {
+      pendingExoImport = parsed;
+      const modal = document.getElementById('exoTargetModal');
+      const sel = document.getElementById('exoExistingImageSelect');
+      document.getElementById('exoModalSummary').textContent = `検出: ${parsed.created.length}件（${parsed.exoRate}fps→30fps）`;
+      const imageObjs = state.objects.filter(o => o.type === 'image' && o.imageDataUrl);
+      sel.innerHTML = '';
+      if (imageObjs.length === 0) {
+        sel.innerHTML = '<option value="">（読み込まれている画像レイヤーがありません）</option>';
+        document.getElementById('btnExoApplyExisting').disabled = true;
+      } else {
+        imageObjs.forEach(o => {
+          const opt = document.createElement('option'); opt.value = o.id; opt.textContent = `${o.name} (${o.imgWidth}×${o.imgHeight})`;
+          sel.appendChild(opt);
+        });
+        document.getElementById('btnExoApplyExisting').disabled = false;
+      }
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    document.getElementById('btnCloseExoModal').addEventListener('click', () => { pendingExoImport = null; const m = document.getElementById('exoTargetModal'); m.classList.add('hidden'); m.classList.remove('flex'); });
+    document.getElementById('btnExoUseText').addEventListener('click', () => finalizeExoImport(null));
+    document.getElementById('btnExoApplyExisting').addEventListener('click', () => {
+      const target = state.objects.find(o => o.id === document.getElementById('exoExistingImageSelect').value && o.type === 'image');
+      if (target) finalizeExoImport(target);
+    });
+    document.getElementById('exoNewImageInput').addEventListener('change', (e) => {
+      const file = e.target.files[0]; if (!file || !pendingExoImport) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          let iw = img.naturalWidth, ih = img.naturalHeight;
+          if (iw > 220 || ih > 220) { const r = Math.min(220 / iw, 220 / ih); iw = Math.round(iw * r); ih = Math.round(ih * r); }
+          const tempId = 'exo_img_' + (nextIdCounter++);
+          imageCache.set(tempId, img);
+          finalizeExoImport({ id: tempId, name: file.name.replace(/\.[^/.]+$/, ''), imageDataUrl: reader.result, imageMime: file.type || 'image/png', imgWidth: iw, imgHeight: ih });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file); e.target.value = '';
+    });
+    document.getElementById('exoFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          let text;
+          try { text = new TextDecoder('shift-jis').decode(reader.result); } catch { text = new TextDecoder('utf-8').decode(reader.result); }
+          const parsed = parseExoToObjects(text);
+          if (parsed.created.length === 0) { showToast('有効なオブジェクトが見つかりませんでした', true); return; }
+          openExoTargetModal(parsed);
+        } catch (err) { console.error(err); showToast('EXOの読み込みに失敗しました', true); }
+      };
+      reader.readAsArrayBuffer(file); e.target.value = '';
+    });
+
+    /*************************************************************************
+     * 8. COMPACT MD5 & XML HELPERS
      *************************************************************************/
     function md5Bytes(bytes) {
       function rotl(x, n) { return (x << n) | (x >>> (32 - n)); }
@@ -1718,243 +2335,140 @@
       function gg(a, b, c, d, x, s, t) { return cmn((b & d) | (c & ~d), a, b, x, s, t); }
       function hh(a, b, c, d, x, s, t) { return cmn(b ^ c ^ d, a, b, x, s, t); }
       function ii(a, b, c, d, x, s, t) { return cmn(c ^ (b | ~d), a, b, x, s, t); }
-      const n = bytes.length;
-      const tail = ((n + 8) >> 6) + 1;
-      const words = new Int32Array(tail * 16);
+      const n = bytes.length, tail = ((n + 8) >> 6) + 1, words = new Int32Array(tail * 16);
       for (let i = 0; i < n; i++) words[i >> 2] |= bytes[i] << ((i % 4) * 8);
       words[n >> 2] |= 0x80 << ((n % 4) * 8);
       words[tail * 16 - 2] = (n * 8) | 0;
       let a = 1732584193, b = -271733879, c = -1732584194, d = 271733878;
       for (let i = 0; i < words.length; i += 16) {
         const oa = a, ob = b, oc = c, od = d;
-        a = ff(a,b,c,d,words[i+0],7,-680876936); d = ff(d,a,b,c,words[i+1],12,-389564586);
-        c = ff(c,d,a,b,words[i+2],17,606105819); b = ff(b,c,d,a,words[i+3],22,-1044525330);
-        a = ff(a,b,c,d,words[i+4],7,-176418897); d = ff(d,a,b,c,words[i+5],12,1200080426);
-        c = ff(c,d,a,b,words[i+6],17,-1473231341); b = ff(b,c,d,a,words[i+7],22,-45705983);
-        a = ff(a,b,c,d,words[i+8],7,1770035416); d = ff(d,a,b,c,words[i+9],12,-1958414417);
-        c = ff(c,d,a,b,words[i+10],17,-42063); b = ff(b,c,d,a,words[i+11],22,-1990404162);
-        a = ff(a,b,c,d,words[i+12],7,1804603682); d = ff(d,a,b,c,words[i+13],12,-40341101);
-        c = ff(c,d,a,b,words[i+14],17,-1502002290); b = ff(b,c,d,a,words[i+15],22,1236535329);
-        a = gg(a,b,c,d,words[i+1],5,-165796510); d = gg(d,a,b,c,words[i+6],9,-1069501632);
-        c = gg(c,d,a,b,words[i+11],14,643717713); b = gg(b,c,d,a,words[i+0],20,-373897302);
-        a = gg(a,b,c,d,words[i+5],5,-701558691); d = gg(d,a,b,c,words[i+10],9,38016083);
-        c = gg(c,d,a,b,words[i+15],14,-660478335); b = gg(b,c,d,a,words[i+4],20,-405537848);
-        a = gg(a,b,c,d,words[i+9],5,568446438); d = gg(d,a,b,c,words[i+14],9,-1019803690);
-        c = gg(c,d,a,b,words[i+3],14,-187363961); b = gg(b,c,d,a,words[i+8],20,1163531501);
-        a = gg(a,b,c,d,words[i+13],5,-1444681467); d = gg(d,a,b,c,words[i+2],9,-51403784);
-        c = gg(c,d,a,b,words[i+7],14,1735328473); b = gg(b,c,d,a,words[i+12],20,-1926607734);
-        a = hh(a,b,c,d,words[i+5],4,-378558); d = hh(d,a,b,c,words[i+8],11,-2022574463);
-        c = hh(c,d,a,b,words[i+11],16,1839030562); b = hh(b,c,d,a,words[i+14],23,-35309556);
-        a = hh(a,b,c,d,words[i+1],4,-1530992060); d = hh(d,a,b,c,words[i+4],11,1272893353);
-        c = hh(c,d,a,b,words[i+7],16,-155497632); b = hh(b,c,d,a,words[i+10],23,-1094730640);
-        a = hh(a,b,c,d,words[i+13],4,681279174); d = hh(d,a,b,c,words[i+0],11,-358537222);
-        c = hh(c,d,a,b,words[i+3],16,-722521979); b = hh(b,c,d,a,words[i+6],23,76029189);
-        a = hh(a,b,c,d,words[i+9],4,-640364487); d = hh(d,a,b,c,words[i+12],11,-421815835);
-        c = hh(c,d,a,b,words[i+15],16,530742520); b = hh(b,c,d,a,words[i+2],23,-995338651);
-        a = ii(a,b,c,d,words[i+0],6,-198630844); d = ii(d,a,b,c,words[i+7],10,1126891415);
-        c = ii(c,d,a,b,words[i+14],15,-1416354905); b = ii(b,c,d,a,words[i+5],21,-57434055);
-        a = ii(a,b,c,d,words[i+12],6,1700485571); d = ii(d,a,b,c,words[i+3],10,-1894986606);
-        c = ii(c,d,a,b,words[i+10],15,-1051523); b = ii(b,c,d,a,words[i+1],21,-2054922799);
-        a = ii(a,b,c,d,words[i+8],6,1873313359); d = ii(d,a,b,c,words[i+15],10,-30611744);
-        c = ii(c,d,a,b,words[i+6],15,-1560198380); b = ii(b,c,d,a,words[i+13],21,1309151649);
-        a = ii(a,b,c,d,words[i+4],6,-145523070); d = ii(d,a,b,c,words[i+11],10,-1120210379);
-        c = ii(c,d,a,b,words[i+2],15,718787259); b = ii(b,c,d,a,words[i+9],21,-343485551);
+        a = ff(a,b,c,d,words[i+0],7,-680876936); d = ff(d,a,b,c,words[i+1],12,-389564586); c = ff(c,d,a,b,words[i+2],17,606105819); b = ff(b,c,d,a,words[i+3],22,-1044525330);
+        a = ff(a,b,c,d,words[i+4],7,-176418897); d = ff(d,a,b,c,words[i+5],12,1200080426); c = ff(c,d,a,b,words[i+6],17,-1473231341); b = ff(b,c,d,a,words[i+7],22,-45705983);
+        a = ff(a,b,c,d,words[i+8],7,1770035416); d = ff(d,a,b,c,words[i+9],12,-1958414417); c = ff(c,d,a,b,words[i+10],17,-42063); b = ff(b,c,d,a,words[i+11],22,-1990404162);
+        a = ff(a,b,c,d,words[i+12],7,1804603682); d = ff(d,a,b,c,words[i+13],12,-40341101); c = ff(c,d,a,b,words[i+14],17,-1502002290); b = ff(b,c,d,a,words[i+15],22,1236535329);
+        a = gg(a,b,c,d,words[i+1],5,-165796510); d = gg(d,a,b,c,words[i+6],9,-1069501632); c = gg(c,d,a,b,words[i+11],14,643717713); b = gg(b,c,d,a,words[i+0],20,-373897302);
+        a = gg(a,b,c,d,words[i+5],5,-701558691); d = gg(d,a,b,c,words[i+10],9,38016083); c = gg(c,d,a,b,words[i+15],14,-660478335); b = gg(b,c,d,a,words[i+4],20,-405537848);
+        a = gg(a,b,c,d,words[i+9],5,568446438); d = gg(d,a,b,c,words[i+14],9,-1019803690); c = gg(c,d,a,b,words[i+3],14,-187363961); b = gg(b,c,d,a,words[i+8],20,1163531501);
+        a = gg(a,b,c,d,words[i+13],5,-1444681467); d = gg(d,a,b,c,words[i+2],9,-51403784); c = gg(c,d,a,b,words[i+7],14,1735328473); b = gg(b,c,d,a,words[i+12],20,-1926607734);
+        a = hh(a,b,c,d,words[i+5],4,-378558); d = hh(d,a,b,c,words[i+8],11,-2022574463); c = hh(c,d,a,b,words[i+11],16,1839030562); b = hh(b,c,d,a,words[i+14],23,-35309556);
+        a = hh(a,b,c,d,words[i+1],4,-1530992060); d = hh(d,a,b,c,words[i+4],11,1272893353); c = hh(c,d,a,b,words[i+7],16,-155497632); b = hh(b,c,d,a,words[i+10],23,-1094730640);
+        a = hh(a,b,c,d,words[i+13],4,681279174); d = hh(d,a,b,c,words[i+0],11,-358537222); c = hh(c,d,a,b,words[i+3],16,-722521979); b = hh(b,c,d,a,words[i+6],23,76029189);
+        a = hh(a,b,c,d,words[i+9],4,-640364487); d = hh(d,a,b,c,words[i+12],11,-421815835); c = hh(c,d,a,b,words[i+15],16,530742520); b = hh(b,c,d,a,words[i+2],23,-995338651);
+        a = ii(a,b,c,d,words[i+0],6,-198630844); d = ii(d,a,b,c,words[i+7],10,1126891415); c = ii(c,d,a,b,words[i+14],15,-1416354905); b = ii(b,c,d,a,words[i+5],21,-57434055);
+        a = ii(a,b,c,d,words[i+12],6,1700485571); d = ii(d,a,b,c,words[i+3],10,-1894986606); c = ii(c,d,a,b,words[i+10],15,-1051523); b = ii(b,c,d,a,words[i+1],21,-2054922799);
+        a = ii(a,b,c,d,words[i+8],6,1873313359); d = ii(d,a,b,c,words[i+15],10,-30611744); c = ii(c,d,a,b,words[i+6],15,-1560198380); b = ii(b,c,d,a,words[i+13],21,1309151649);
+        a = ii(a,b,c,d,words[i+4],6,-145523070); d = ii(d,a,b,c,words[i+11],10,-1120210379); c = ii(c,d,a,b,words[i+2],15,718787259); b = ii(b,c,d,a,words[i+9],21,-343485551);
         a = (a + oa) | 0; b = (b + ob) | 0; c = (c + oc) | 0; d = (d + od) | 0;
       }
       const hex = [];
-      for (const v of [a, b, c, d]) {
-        for (let i = 0; i < 4; i++) {
-          hex.push(((v >>> (i * 8)) & 255).toString(16).padStart(2, '0'));
-        }
-      }
+      for (const v of [a, b, c, d]) for (let i = 0; i < 4; i++) hex.push(((v >>> (i * 8)) & 255).toString(16).padStart(2, '0'));
       return hex.join('');
     }
-
-    function escapeXml(s) {
-      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    /*************************************************************************
-     * 9. SCRATCH 3.0 (.sb3) EXPORTER (Pre-calculated List + Repeat Playback)
-     *************************************************************************/
-    function buildSvgForObject(obj) {
-      if (obj.type === 'text') {
-        const lines = (obj.textContent || '').split('\n');
-        const fs = obj.fontSize || 40;
-        const lh = fs * 1.15;
-        const w = 480, h = 240;
-        const cx = 240, cy = 120;
-        const startY = cy - ((lines.length - 1) * lh) / 2;
-        const tspans = lines.map((l, idx) =>
-          `<tspan x="${cx}" y="${(startY + idx * lh).toFixed(1)}">${escapeXml(l)}</tspan>`
-        ).join('');
-        const innerText = `<text x="${cx}" y="${cy}" fill="${obj.textColor}" font-size="${fs}" font-weight="900" font-family="Noto Sans JP, sans-serif" text-anchor="middle" dominant-baseline="central">${tspans}</text>`;
-        const bodyText = obj.flipX ? `<g transform="translate(${cx * 2}, 0) scale(-1, 1)">${innerText}</g>` : innerText;
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${bodyText}</svg>`;
-        return { svg, cx, cy };
-      } else {
-        const sz = obj.shapeSize || 100;
-        const pad = 16;
-        const dim = sz + pad * 2;
-        const c = dim / 2;
-        let shapeEl = '';
-        if (obj.shapeType === 'rect') {
-          shapeEl = `<rect x="${pad}" y="${pad}" width="${sz}" height="${sz}" fill="${obj.shapeColor}"/>`;
-        } else if (obj.shapeType === 'circle') {
-          shapeEl = `<circle cx="${c}" cy="${c}" r="${sz / 2}" fill="${obj.shapeColor}"/>`;
-        } else {
-          // star
-          const pts = [];
-          let rot = Math.PI / 2 * 3;
-          const step = Math.PI / 5;
-          const outerR = sz / 2, innerR = sz / 4.2;
-          for (let i = 0; i < 5; i++) {
-            pts.push(`${(c + Math.cos(rot) * outerR).toFixed(1)},${(c + Math.sin(rot) * outerR).toFixed(1)}`);
-            rot += step;
-            pts.push(`${(c + Math.cos(rot) * innerR).toFixed(1)},${(c + Math.sin(rot) * innerR).toFixed(1)}`);
-            rot += step;
-          }
-          shapeEl = `<polygon points="${pts.join(' ')}" fill="${obj.shapeColor}"/>`;
-        }
-        const bodyShape = obj.flipX ? `<g transform="translate(${dim}, 0) scale(-1, 1)">${shapeEl}</g>` : shapeEl;
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${dim}" height="${dim}" viewBox="0 0 ${dim} ${dim}">${bodyShape}</svg>`;
-        return { svg, cx: c, cy: c };
-      }
-    }
-
+    function escapeXml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function dataUrlToUint8(dataUrl) {
-      const base64 = dataUrl.split(',')[1];
-      const bin = atob(base64);
+      const bin = atob(dataUrl.split(',')[1]);
       const arr = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       return arr;
     }
-
-    // Flip an image dataUrl horizontally using an offscreen canvas
+    function bytesToDataUrl(bytes, mime) {
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return `data:${mime};base64,${btoa(binary)}`;
+    }
+    function getImageExtension(mime, dataUrl) {
+      const m = (mime || '').toLowerCase();
+      if (m.includes('svg') || (dataUrl || '').startsWith('data:image/svg+xml')) return 'svg';
+      if (m.includes('webp') || (dataUrl || '').startsWith('data:image/webp')) return 'webp';
+      if (m.includes('jpeg') || m.includes('jpg') || (dataUrl || '').startsWith('data:image/jpeg')) return 'jpg';
+      return 'png';
+    }
     function flipImageDataUrl(dataUrl, mime) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => {
-          const c = document.createElement('canvas');
-          c.width = img.naturalWidth;
-          c.height = img.naturalHeight;
-          const cx = c.getContext('2d');
-          cx.translate(c.width, 0);
-          cx.scale(-1, 1);
-          cx.drawImage(img, 0, 0);
-          const outMime = (mime && mime.includes('jpeg')) ? 'image/jpeg' : 'image/png';
-          resolve(c.toDataURL(outMime));
+          const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+          const cx = c.getContext('2d'); cx.translate(c.width, 0); cx.scale(-1, 1); cx.drawImage(img, 0, 0);
+          resolve(c.toDataURL((mime && mime.includes('jpeg')) ? 'image/jpeg' : 'image/png'));
         };
-        img.onerror = reject;
-        img.src = dataUrl;
+        img.onerror = reject; img.src = dataUrl;
       });
+    }
+
+    /*************************************************************************
+     * 9. SCRATCH 3.0 (.sb3) EXPORTER (Keyframes + Camera + Scratch Effects)
+     *************************************************************************/
+    function buildSvgForObject(obj) {
+      if (obj.type === 'text') {
+        const lines = (obj.textContent || '').split('\n');
+        const fs = obj.fontSize || 40, lh = fs * 1.15, w = 480, h = 240, cx = 240, cy = 120;
+        const startY = cy - ((lines.length - 1) * lh) / 2;
+        const tspans = lines.map((l, idx) => `<tspan x="${cx}" y="${(startY + idx * lh).toFixed(1)}">${escapeXml(l)}</tspan>`).join('');
+        const innerText = `<text x="${cx}" y="${cy}" fill="${obj.textColor}" font-size="${fs}" font-weight="900" font-family="Noto Sans JP, sans-serif" text-anchor="middle" dominant-baseline="central">${tspans}</text>`;
+        const bodyText = obj.flipX ? `<g transform="translate(${cx * 2}, 0) scale(-1, 1)">${innerText}</g>` : innerText;
+        return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${bodyText}</svg>`, cx, cy };
+      }
+      const sz = obj.shapeSize || 100, pad = 16, dim = sz + pad * 2, c = dim / 2;
+      let shapeEl = '';
+      if (obj.shapeType === 'rect') shapeEl = `<rect x="${pad}" y="${pad}" width="${sz}" height="${sz}" fill="${obj.shapeColor}"/>`;
+      else if (obj.shapeType === 'circle') shapeEl = `<circle cx="${c}" cy="${c}" r="${sz / 2}" fill="${obj.shapeColor}"/>`;
+      else {
+        const pts = []; let rot = Math.PI / 2 * 3; const step = Math.PI / 5;
+        for (let i = 0; i < 5; i++) {
+          pts.push(`${(c + Math.cos(rot) * (sz / 2)).toFixed(1)},${(c + Math.sin(rot) * (sz / 2)).toFixed(1)}`); rot += step;
+          pts.push(`${(c + Math.cos(rot) * (sz / 4.2)).toFixed(1)},${(c + Math.sin(rot) * (sz / 4.2)).toFixed(1)}`); rot += step;
+        }
+        shapeEl = `<polygon points="${pts.join(' ')}" fill="${obj.shapeColor}"/>`;
+      }
+      const bodyShape = obj.flipX ? `<g transform="translate(${dim}, 0) scale(-1, 1)">${shapeEl}</g>` : shapeEl;
+      return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${dim}" height="${dim}" viewBox="0 0 ${dim} ${dim}">${bodyShape}</svg>`, cx: c, cy: c };
     }
 
     async function exportToSb3() {
       try {
         const zip = new JSZip();
         const encoder = new TextEncoder();
-
-        // 1. Stage backdrop SVG
         const stageSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="${state.stageBgColor}"/></svg>`;
         const stageBytes = encoder.encode(stageSvg);
         const stageMd5 = md5Bytes(stageBytes);
         zip.file(`${stageMd5}.svg`, stageBytes);
 
         const targets = [{
-          isStage: true,
-          name: 'Stage',
-          variables: {},
-          lists: {},
-          broadcasts: {},
+          isStage: true, name: 'Stage', variables: {}, lists: {}, broadcasts: {},
           blocks: (() => {
             const stBlocks = {
-              st_flag: {
-                opcode: 'event_whenflagclicked',
-                next: 'st_reset_timer',
-                parent: null,
-                inputs: {},
-                fields: {},
-                shadow: false,
-                topLevel: true,
-                x: 40,
-                y: 40
-              },
-              st_reset_timer: {
-                opcode: 'sensing_resettimer',
-                next: null,
-                parent: 'st_flag',
-                inputs: {},
-                fields: {},
-                shadow: false,
-                topLevel: false
-              }
+              st_flag: { opcode: 'event_whenflagclicked', next: 'st_reset_timer', parent: null, inputs: {}, fields: {}, shadow: false, topLevel: true, x: 40, y: 40 },
+              st_reset_timer: { opcode: 'sensing_resettimer', next: null, parent: 'st_flag', inputs: {}, fields: {}, shadow: false, topLevel: false }
             };
             if (state.audio && state.audio.bytes) {
               stBlocks.st_reset_timer.next = 'st_play_bgm';
-              stBlocks.st_play_bgm = {
-                opcode: 'sound_play',
-                next: null,
-                parent: 'st_reset_timer',
-                inputs: { SOUND_MENU: [1, 'st_sound_menu'] },
-                fields: {},
-                shadow: false,
-                topLevel: false
-              };
-              stBlocks.st_sound_menu = {
-                opcode: 'sound_sounds_menu',
-                next: null,
-                parent: 'st_play_bgm',
-                inputs: {},
-                fields: { SOUND_MENU: ['bgm', null] },
-                shadow: true,
-                topLevel: false
-              };
+              stBlocks.st_play_bgm = { opcode: 'sound_play', next: null, parent: 'st_reset_timer', inputs: { SOUND_MENU: [1, 'st_sound_menu'] }, fields: {}, shadow: false, topLevel: false };
+              stBlocks.st_sound_menu = { opcode: 'sound_sounds_menu', next: null, parent: 'st_play_bgm', inputs: {}, fields: { SOUND_MENU: ['bgm', null] }, shadow: true, topLevel: false };
             }
             return stBlocks;
           })(),
-          comments: {},
-          currentCostume: 0,
-          costumes: [{
-            assetId: stageMd5,
-            name: 'backdrop1',
-            md5ext: `${stageMd5}.svg`,
-            dataFormat: 'svg',
-            rotationCenterX: 240,
-            rotationCenterY: 180
-          }],
+          comments: {}, currentCostume: 0,
+          costumes: [{ assetId: stageMd5, name: 'backdrop1', md5ext: `${stageMd5}.svg`, dataFormat: 'svg', rotationCenterX: 240, rotationCenterY: 180 }],
           sounds: (() => {
             if (!state.audio || !state.audio.bytes) return [];
-            const sMd5 = md5Bytes(state.audio.bytes);
-            const sExt = state.audio.ext || 'mp3';
+            const sMd5 = md5Bytes(state.audio.bytes), sExt = state.audio.ext || 'mp3';
             zip.file(`${sMd5}.${sExt}`, state.audio.bytes);
             return [{
-              assetId: sMd5,
-              name: 'bgm',
-              dataFormat: sExt,
-              format: '',
+              assetId: sMd5, name: 'bgm', dataFormat: sExt, format: '',
               rate: state.audio.audioBuffer ? state.audio.audioBuffer.sampleRate : 44100,
               sampleCount: state.audio.audioBuffer ? state.audio.audioBuffer.length : 0,
               md5ext: `${sMd5}.${sExt}`
             }];
           })(),
-          volume: 100,
-          layerOrder: 0,
-          tempo: 60,
-          videoTransparency: 50,
-          videoState: 'on',
-          textToSpeechLanguage: null
+          volume: 100, layerOrder: 0, tempo: 60, videoTransparency: 50, videoState: 'on', textToSpeechLanguage: null
         }];
 
-        // 2. Group image objects that share the same imageDataUrl into a single Sprite
-        const groups = [];
-        const imageGroupMap = new Map();
+        const groups = [], imageGroupMap = new Map();
         state.objects.forEach((obj) => {
           if (obj.type === 'image' && obj.imageDataUrl) {
             if (!imageGroupMap.has(obj.imageDataUrl)) {
               const g = { isImageGroup: true, imageDataUrl: obj.imageDataUrl, imageMime: obj.imageMime || 'image/png', objs: [] };
-              imageGroupMap.set(obj.imageDataUrl, g);
-              groups.push(g);
+              imageGroupMap.set(obj.imageDataUrl, g); groups.push(g);
             }
             imageGroupMap.get(obj.imageDataUrl).objs.push(obj);
           } else {
@@ -1967,76 +2481,45 @@
           spriteIdx++;
           const pfx = `sp${spriteIdx}_`;
           const varIdxId = `${pfx}i`;
-          const listXId = `${pfx}lx`;
-          const listYId = `${pfx}ly`;
-          const listSId = `${pfx}ls`;
-          const listDId = `${pfx}ld`;
-          const listGId = `${pfx}lg`;
+          const listXId = `${pfx}lx`, listYId = `${pfx}ly`, listSId = `${pfx}ls`, listDId = `${pfx}ld`, listGId = `${pfx}lg`;
 
           const costumes = [];
           const hasFlipped = group.objs.some(o => !!o.flipX);
-
           if (group.isImageGroup) {
             const sample = group.objs[0];
             const ext = group.imageMime.includes('jpeg') ? 'jpg' : (group.imageMime.includes('svg') ? 'svg' : 'png');
-            const normBytes = dataUrlToUint8(group.imageDataUrl);
-            const normMd5 = md5Bytes(normBytes);
+            const normBytes = dataUrlToUint8(group.imageDataUrl), normMd5 = md5Bytes(normBytes);
             zip.file(`${normMd5}.${ext}`, normBytes);
-            costumes.push({
-              assetId: normMd5,
-              name: 'normal',
-              md5ext: `${normMd5}.${ext}`,
-              dataFormat: ext,
-              bitmapResolution: 1,
-              rotationCenterX: (sample.imgWidth || 100) / 2,
-              rotationCenterY: (sample.imgHeight || 100) / 2
-            });
-
+            costumes.push({ assetId: normMd5, name: 'normal', md5ext: `${normMd5}.${ext}`, dataFormat: ext, bitmapResolution: 1, rotationCenterX: (sample.imgWidth || 100) / 2, rotationCenterY: (sample.imgHeight || 100) / 2 });
             if (hasFlipped) {
               const flipDataUrl = await flipImageDataUrl(group.imageDataUrl, group.imageMime);
               const flipExt = group.imageMime.includes('jpeg') ? 'jpg' : 'png';
-              const flipBytes = dataUrlToUint8(flipDataUrl);
-              const flipMd5 = md5Bytes(flipBytes);
+              const flipBytes = dataUrlToUint8(flipDataUrl), flipMd5 = md5Bytes(flipBytes);
               zip.file(`${flipMd5}.${flipExt}`, flipBytes);
-              costumes.push({
-                assetId: flipMd5,
-                name: 'flipped',
-                md5ext: `${flipMd5}.${flipExt}`,
-                dataFormat: flipExt,
-                bitmapResolution: 1,
-                rotationCenterX: (sample.imgWidth || 100) / 2,
-                rotationCenterY: (sample.imgHeight || 100) / 2
-              });
+              costumes.push({ assetId: flipMd5, name: 'flipped', md5ext: `${flipMd5}.${flipExt}`, dataFormat: flipExt, bitmapResolution: 1, rotationCenterX: (sample.imgWidth || 100) / 2, rotationCenterY: (sample.imgHeight || 100) / 2 });
             }
           } else {
             const obj = group.objs[0];
             const { svg, cx, cy } = buildSvgForObject(obj);
-            const bytes = encoder.encode(svg);
-            const md5 = md5Bytes(bytes);
+            const bytes = encoder.encode(svg), md5 = md5Bytes(bytes);
             zip.file(`${md5}.svg`, bytes);
-            costumes.push({
-              assetId: md5,
-              name: 'normal',
-              md5ext: `${md5}.svg`,
-              dataFormat: 'svg',
-              rotationCenterX: cx,
-              rotationCenterY: cy
-            });
+            costumes.push({ assetId: md5, name: 'normal', md5ext: `${md5}.svg`, dataFormat: 'svg', rotationCenterX: cx, rotationCenterY: cy });
           }
 
-          // Sort clips chronologically inside the sprite
-          const sortedObjs = [...group.objs].sort((a, b) => (a.startFrame - b.startFrame) || (a.endFrame - b.endFrame));
+          // Determine which Scratch extra looks effects are active in this group
+          const activeScratchEffects = SCRATCH_FX_META.filter(m => group.objs.some(o => ensureScratchFx(o)[m.key]?.on));
+          const extraLists = {};
+          const extraListMeta = {};
+          activeScratchEffects.forEach(m => {
+            extraLists[m.key] = [];
+            extraListMeta[m.key] = { id: `${pfx}l_${m.key}`, name: `list_${m.key}`, effectName: m.effectName };
+          });
 
+          const sortedObjs = [...group.objs].sort((a, b) => (a.startFrame - b.startFrame) || (a.endFrame - b.endFrame));
           const xs = [], ys = [], sizes = [], dirs = [], ghosts = [];
           const blocks = {};
-          blocks.b_flag = {
-            opcode: 'event_whenflagclicked',
-            next: 'b_hide_init', parent: null, inputs: {}, fields: {}, shadow: false, topLevel: true, x: 40, y: 40
-          };
-          blocks.b_hide_init = {
-            opcode: 'looks_hide',
-            next: null, parent: 'b_flag', inputs: {}, fields: {}, shadow: false, topLevel: false
-          };
+          blocks.b_flag = { opcode: 'event_whenflagclicked', next: 'b_hide_init', parent: null, inputs: {}, fields: {}, shadow: false, topLevel: true, x: 40, y: 40 };
+          blocks.b_hide_init = { opcode: 'looks_hide', next: null, parent: 'b_flag', inputs: {}, fields: {}, shadow: false, topLevel: false };
 
           let prevId = 'b_hide_init';
           let offset = 0;
@@ -2045,19 +2528,17 @@
             const startF = Math.max(0, Math.round(obj.startFrame));
             const endF = Math.max(startF + 1, Math.round(obj.endFrame));
             for (let f = startF; f <= endF; f++) {
-              // Export samples are integer frames, while clip boundaries may be fractional.
-              // Clamp each sample to the clip range so evalObjectAtFrame never returns
-              // { visible: false } (which has no transform values to serialize).
               const sampleFrame = Math.max(obj.startFrame, Math.min(obj.endFrame, f));
-              const st = evalObjectAtFrame(obj, sampleFrame);
-              if (!st.visible || ![st.x, st.y, st.scale, st.rot, st.ghost].every(Number.isFinite)) {
-                throw new Error(`フレーム ${f} の書き出し値が不正です（${obj.name || 'object'}）`);
-              }
+              const st = evalObjectAtFrame(obj, sampleFrame, true);
+              if (!st.visible) continue;
               xs.push(Number(st.x.toFixed(1)));
               ys.push(Number(st.y.toFixed(1)));
               sizes.push(Number(st.scale.toFixed(1)));
               dirs.push(Number((90 + st.rot).toFixed(1)));
               ghosts.push(Number(st.ghost.toFixed(1)));
+              activeScratchEffects.forEach(m => {
+                extraLists[m.key].push(Number((st[m.key] || 0).toFixed(1)));
+              });
             }
 
             const baseOffset = offset;
@@ -2067,203 +2548,71 @@
             const cp = `c${cIdx}_`;
             const costumeName = (group.isImageGroup && obj.flipX && hasFlipped) ? 'flipped' : 'normal';
 
-            // Chain: wait_until -> switch_costume -> show -> repeat_until -> hide
-            const idWait = `${cp}wait`;
-            const idGtStart = `${cp}gt_s`;
-            const idTimerW = `${cp}tm_w`;
-            const idCostume = `${cp}cos`;
-            const idCostumeMenu = `${cp}cos_m`;
-            const idShow = `${cp}show`;
-            const idRep = `${cp}rep`;
-            const idGtEnd = `${cp}gt_e`;
-            const idTimerE = `${cp}tm_e`;
-            const idSetF = `${cp}setf`;
-            const idAddOff = `${cp}add_off`;
-            const idRound = `${cp}rnd`;
-            const idMulFps = `${cp}mul`;
-            const idSubStart = `${cp}sub`;
-            const idTimerC = `${cp}tm_c`;
-            const idGoto = `${cp}goto`;
-            const idItemX = `${cp}ix`;
-            const idItemY = `${cp}iy`;
-            const idSize = `${cp}size`;
-            const idItemS = `${cp}is`;
-            const idDir = `${cp}dir`;
-            const idItemD = `${cp}id`;
-            const idGhost = `${cp}gh`;
-            const idItemG = `${cp}ig`;
-            const idHide = `${cp}hide`;
+            const idWait = `${cp}wait`, idGtStart = `${cp}gt_s`, idTimerW = `${cp}tm_w`;
+            const idCostume = `${cp}cos`, idCostumeMenu = `${cp}cos_m`, idShow = `${cp}show`;
+            const idRep = `${cp}rep`, idGtEnd = `${cp}gt_e`, idTimerE = `${cp}tm_e`;
+            const idSetF = `${cp}setf`, idAddOff = `${cp}add_off`, idRound = `${cp}rnd`, idMulFps = `${cp}mul`, idSubStart = `${cp}sub`, idTimerC = `${cp}tm_c`;
+            const idGoto = `${cp}goto`, idItemX = `${cp}ix`, idItemY = `${cp}iy`;
+            const idSize = `${cp}size`, idItemS = `${cp}is`, idDir = `${cp}dir`, idItemD = `${cp}id`;
+            const idGhost = `${cp}gh`, idItemG = `${cp}ig`, idHide = `${cp}hide`;
 
             blocks[prevId].next = idWait;
+            blocks[idWait] = { opcode: 'control_wait_until', next: idCostume, parent: prevId, inputs: { CONDITION: [2, idGtStart] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idGtStart] = { opcode: 'operator_gt', next: null, parent: idWait, inputs: { OPERAND1: [3, idTimerW, [10, '']], OPERAND2: [1, [10, String(startSec)]] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idTimerW] = { opcode: 'sensing_timer', next: null, parent: idGtStart, inputs: {}, fields: {}, shadow: false, topLevel: false };
+            blocks[idCostume] = { opcode: 'looks_switchcostumeto', next: idShow, parent: idWait, inputs: { COSTUME: [1, idCostumeMenu] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idCostumeMenu] = { opcode: 'looks_costume', next: null, parent: idCostume, inputs: {}, fields: { COSTUME: [costumeName, null] }, shadow: true, topLevel: false };
+            blocks[idShow] = { opcode: 'looks_show', next: idRep, parent: idCostume, inputs: {}, fields: {}, shadow: false, topLevel: false };
+            blocks[idRep] = { opcode: 'control_repeat_until', next: idHide, parent: idShow, inputs: { CONDITION: [2, idGtEnd], SUBSTACK: [2, idSetF] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idGtEnd] = { opcode: 'operator_gt', next: null, parent: idRep, inputs: { OPERAND1: [3, idTimerE, [10, '']], OPERAND2: [1, [10, String(endSec)]] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idTimerE] = { opcode: 'sensing_timer', next: null, parent: idGtEnd, inputs: {}, fields: {}, shadow: false, topLevel: false };
+            blocks[idSetF] = { opcode: 'data_setvariableto', next: idGoto, parent: idRep, inputs: { VALUE: [3, idAddOff, [10, '1']] }, fields: { VARIABLE: ['f', varIdxId] }, shadow: false, topLevel: false };
+            blocks[idAddOff] = { opcode: 'operator_add', next: null, parent: idSetF, inputs: { NUM1: [3, idRound, [4, '0']], NUM2: [1, [4, String(baseOffset + 1)]] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idRound] = { opcode: 'operator_round', next: null, parent: idAddOff, inputs: { NUM: [3, idMulFps, [4, '0']] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idMulFps] = { opcode: 'operator_multiply', next: null, parent: idRound, inputs: { NUM1: [3, idSubStart, [4, '0']], NUM2: [1, [4, String(FPS)]] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idSubStart] = { opcode: 'operator_subtract', next: null, parent: idMulFps, inputs: { NUM1: [3, idTimerC, [4, '0']], NUM2: [1, [4, String(startSec)]] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idTimerC] = { opcode: 'sensing_timer', next: null, parent: idSubStart, inputs: {}, fields: {}, shadow: false, topLevel: false };
+            blocks[idGoto] = { opcode: 'motion_gotoxy', next: idSize, parent: idSetF, inputs: { X: [3, idItemX, [4, '0']], Y: [3, idItemY, [4, '0']] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idItemX] = { opcode: 'data_itemoflist', next: null, parent: idGoto, inputs: { INDEX: [3, [12, 'f', varIdxId], [7, '1']] }, fields: { LIST: ['list_x', listXId] }, shadow: false, topLevel: false };
+            blocks[idItemY] = { opcode: 'data_itemoflist', next: null, parent: idGoto, inputs: { INDEX: [3, [12, 'f', varIdxId], [7, '1']] }, fields: { LIST: ['list_y', listYId] }, shadow: false, topLevel: false };
+            blocks[idSize] = { opcode: 'looks_setsizeto', next: idDir, parent: idGoto, inputs: { SIZE: [3, idItemS, [4, '100']] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idItemS] = { opcode: 'data_itemoflist', next: null, parent: idSize, inputs: { INDEX: [3, [12, 'f', varIdxId], [7, '1']] }, fields: { LIST: ['list_size', listSId] }, shadow: false, topLevel: false };
+            blocks[idDir] = { opcode: 'motion_pointindirection', next: idGhost, parent: idSize, inputs: { DIRECTION: [3, idItemD, [8, '90']] }, fields: {}, shadow: false, topLevel: false };
+            blocks[idItemD] = { opcode: 'data_itemoflist', next: null, parent: idDir, inputs: { INDEX: [3, [12, 'f', varIdxId], [7, '1']] }, fields: { LIST: ['list_dir', listDId] }, shadow: false, topLevel: false };
+            blocks[idGhost] = { opcode: 'looks_seteffectto', next: null, parent: idDir, inputs: { VALUE: [3, idItemG, [4, '0']] }, fields: { EFFECT: ['GHOST', null] }, shadow: false, topLevel: false };
+            blocks[idItemG] = { opcode: 'data_itemoflist', next: null, parent: idGhost, inputs: { INDEX: [3, [12, 'f', varIdxId], [7, '1']] }, fields: { LIST: ['list_ghost', listGId] }, shadow: false, topLevel: false };
 
-            blocks[idWait] = {
-              opcode: 'control_wait_until',
-              next: idCostume, parent: prevId,
-              inputs: { CONDITION: [2, idGtStart] },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idGtStart] = {
-              opcode: 'operator_gt',
-              next: null, parent: idWait,
-              inputs: {
-                OPERAND1: [3, idTimerW, [10, '']],
-                OPERAND2: [1, [10, String(startSec)]]
-              },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idTimerW] = {
-              opcode: 'sensing_timer',
-              next: null, parent: idGtStart, inputs: {}, fields: {}, shadow: false, topLevel: false
-            };
+            // Chain active Scratch Looks effects
+            let lastSubId = idGhost;
+            activeScratchEffects.forEach(m => {
+              const meta = extraListMeta[m.key];
+              const idFx = `${cp}fx_${m.key}`;
+              const idFxItem = `${cp}fxi_${m.key}`;
+              blocks[lastSubId].next = idFx;
+              blocks[idFx] = {
+                opcode: 'looks_seteffectto', next: null, parent: lastSubId,
+                inputs: { VALUE: [3, idFxItem, [4, '0']] },
+                fields: { EFFECT: [meta.effectName, null] }, shadow: false, topLevel: false
+              };
+              blocks[idFxItem] = {
+                opcode: 'data_itemoflist', next: null, parent: idFx,
+                inputs: { INDEX: [3, [12, 'f', varIdxId], [7, '1']] },
+                fields: { LIST: [meta.name, meta.id] }, shadow: false, topLevel: false
+              };
+              lastSubId = idFx;
+            });
 
-            blocks[idCostume] = {
-              opcode: 'looks_switchcostumeto',
-              next: idShow, parent: idWait,
-              inputs: { COSTUME: [1, idCostumeMenu] },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idCostumeMenu] = {
-              opcode: 'looks_costume',
-              next: null, parent: idCostume,
-              inputs: {}, fields: { COSTUME: [costumeName, null] },
-              shadow: true, topLevel: false
-            };
-
-            blocks[idShow] = {
-              opcode: 'looks_show',
-              next: idRep, parent: idCostume, inputs: {}, fields: {}, shadow: false, topLevel: false
-            };
-
-            blocks[idRep] = {
-              opcode: 'control_repeat_until',
-              next: idHide, parent: idShow,
-              inputs: {
-                CONDITION: [2, idGtEnd],
-                SUBSTACK: [2, idSetF]
-              },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idGtEnd] = {
-              opcode: 'operator_gt',
-              next: null, parent: idRep,
-              inputs: {
-                OPERAND1: [3, idTimerE, [10, '']],
-                OPERAND2: [1, [10, String(endSec)]]
-              },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idTimerE] = {
-              opcode: 'sensing_timer',
-              next: null, parent: idGtEnd, inputs: {}, fields: {}, shadow: false, topLevel: false
-            };
-
-            blocks[idSetF] = {
-              opcode: 'data_setvariableto',
-              next: idGoto, parent: idRep,
-              inputs: { VALUE: [3, idAddOff, [10, '1']] },
-              fields: { VARIABLE: ['f', varIdxId] },
-              shadow: false, topLevel: false
-            };
-            blocks[idAddOff] = {
-              opcode: 'operator_add',
-              next: null, parent: idSetF,
-              inputs: {
-                NUM1: [3, idRound, [4, '0']],
-                NUM2: [1, [4, String(baseOffset + 1)]]
-              },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idRound] = {
-              opcode: 'operator_round',
-              next: null, parent: idAddOff,
-              inputs: { NUM: [3, idMulFps, [4, '0']] },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idMulFps] = {
-              opcode: 'operator_multiply',
-              next: null, parent: idRound,
-              inputs: {
-                NUM1: [3, idSubStart, [4, '0']],
-                NUM2: [1, [4, String(FPS)]]
-              },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idSubStart] = {
-              opcode: 'operator_subtract',
-              next: null, parent: idMulFps,
-              inputs: {
-                NUM1: [3, idTimerC, [4, '0']],
-                NUM2: [1, [4, String(startSec)]]
-              },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idTimerC] = {
-              opcode: 'sensing_timer',
-              next: null, parent: idSubStart, inputs: {}, fields: {}, shadow: false, topLevel: false
-            };
-
-            blocks[idGoto] = {
-              opcode: 'motion_gotoxy',
-              next: idSize, parent: idSetF,
-              inputs: {
-                X: [3, idItemX, [4, '0']],
-                Y: [3, idItemY, [4, '0']]
-              },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idItemX] = {
-              opcode: 'data_itemoflist', next: null, parent: idGoto,
-              inputs: { INDEX: [3, [12, 'f', varIdxId], [7, '1']] },
-              fields: { LIST: ['list_x', listXId] }, shadow: false, topLevel: false
-            };
-            blocks[idItemY] = {
-              opcode: 'data_itemoflist', next: null, parent: idGoto,
-              inputs: { INDEX: [3, [12, 'f', varIdxId], [7, '1']] },
-              fields: { LIST: ['list_y', listYId] }, shadow: false, topLevel: false
-            };
-
-            blocks[idSize] = {
-              opcode: 'looks_setsizeto',
-              next: idDir, parent: idGoto,
-              inputs: { SIZE: [3, idItemS, [4, '100']] },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idItemS] = {
-              opcode: 'data_itemoflist', next: null, parent: idSize,
-              inputs: { INDEX: [3, [12, 'f', varIdxId], [7, '1']] },
-              fields: { LIST: ['list_size', listSId] }, shadow: false, topLevel: false
-            };
-
-            blocks[idDir] = {
-              opcode: 'motion_pointindirection',
-              next: idGhost, parent: idSize,
-              inputs: { DIRECTION: [3, idItemD, [8, '90']] },
-              fields: {}, shadow: false, topLevel: false
-            };
-            blocks[idItemD] = {
-              opcode: 'data_itemoflist', next: null, parent: idDir,
-              inputs: { INDEX: [3, [12, 'f', varIdxId], [7, '1']] },
-              fields: { LIST: ['list_dir', listDId] }, shadow: false, topLevel: false
-            };
-
-            blocks[idGhost] = {
-              opcode: 'looks_seteffectto',
-              next: null, parent: idDir,
-              inputs: { VALUE: [3, idItemG, [4, '0']] },
-              fields: { EFFECT: ['GHOST', null] }, shadow: false, topLevel: false
-            };
-            blocks[idItemG] = {
-              opcode: 'data_itemoflist', next: null, parent: idGhost,
-              inputs: { INDEX: [3, [12, 'f', varIdxId], [7, '1']] },
-              fields: { LIST: ['list_ghost', listGId] }, shadow: false, topLevel: false
-            };
-
-            blocks[idHide] = {
-              opcode: 'looks_hide',
-              next: null, parent: idRep, inputs: {}, fields: {}, shadow: false, topLevel: false
-            };
-
+            blocks[idHide] = { opcode: 'looks_hide', next: null, parent: idRep, inputs: {}, fields: {}, shadow: false, topLevel: false };
             prevId = idHide;
+          });
+
+          const spriteLists = {
+            [listXId]: ['list_x', xs], [listYId]: ['list_y', ys],
+            [listSId]: ['list_size', sizes], [listDId]: ['list_dir', dirs], [listGId]: ['list_ghost', ghosts]
+          };
+          activeScratchEffects.forEach(m => {
+            const meta = extraListMeta[m.key];
+            spriteLists[meta.id] = [meta.name, extraLists[m.key]];
           });
 
           const spriteName = group.isImageGroup
@@ -2271,107 +2620,48 @@
             : (group.objs[0].name || `Sprite${spriteIdx}`);
 
           targets.push({
-            isStage: false,
-            name: spriteName,
+            isStage: false, name: spriteName,
             variables: { [varIdxId]: ['f', 1] },
-            lists: {
-              [listXId]: ['list_x', xs],
-              [listYId]: ['list_y', ys],
-              [listSId]: ['list_size', sizes],
-              [listDId]: ['list_dir', dirs],
-              [listGId]: ['list_ghost', ghosts]
-            },
-            broadcasts: {},
-            blocks,
-            comments: {},
-            currentCostume: 0,
-            costumes,
-            sounds: [],
-            volume: 100,
-            layerOrder: spriteIdx,
-            visible: false,
-            x: 0,
-            y: 0,
-            size: 100,
-            direction: 90,
-            draggable: false,
-            rotationStyle: 'all around'
+            lists: spriteLists,
+            broadcasts: {}, blocks, comments: {}, currentCostume: 0, costumes, sounds: [],
+            volume: 100, layerOrder: spriteIdx, visible: false, x: 0, y: 0, size: 100, direction: 90, draggable: false, rotationStyle: 'all around'
           });
         }
 
-        const projectJson = {
-          targets,
-          monitors: [],
-          extensions: [],
-          meta: {
-            semver: '3.0.0',
-            vm: '0.2.0',
-            agent: 'Scratch PV Studio'
-          }
-        };
-
+        const projectJson = { targets, monitors: [], extensions: [], meta: { semver: '3.0.0', vm: '0.2.0', agent: 'Scratch PV Studio v2' } };
         zip.file('project.json', JSON.stringify(projectJson));
         const blob = await zip.generateAsync({ type: 'blob' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url;
-        a.download = `${state.projectName || 'pv_project'}.sb3`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        showToast(`書き出し完了（スプライト ${spriteIdx}個 / 反転コスチューム対応）`);
+        a.href = url; a.download = `${state.projectName || 'pv_project'}.sb3`;
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        showToast(`書き出し完了（スプライト ${spriteIdx}個 / 中間点・カメラ・全効果反映）`);
       } catch (err) {
         console.error(err);
         showToast('エクスポート中にエラーが発生しました', true);
       }
     }
 
-    // ---------------------------------------------------------------------
-    // Native project format (.smo3): ZIP archive with editable state + assets
-    // ---------------------------------------------------------------------
-    function bytesToDataUrl(bytes, mime) {
-      let binary = '';
-      const chunkSize = 0x8000;
-      for (let i = 0; i < bytes.length; i += chunkSize) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-      }
-      return `data:${mime};base64,${btoa(binary)}`;
-    }
-
-    function getImageExtension(mime, dataUrl) {
-      const m = (mime || '').toLowerCase();
-      if (m.includes('svg') || (dataUrl || '').startsWith('data:image/svg+xml')) return 'svg';
-      if (m.includes('webp') || (dataUrl || '').startsWith('data:image/webp')) return 'webp';
-      if (m.includes('jpeg') || m.includes('jpg') || (dataUrl || '').startsWith('data:image/jpeg')) return 'jpg';
-      return 'png';
-    }
-
+    // Native project format (.smo3) - includes camera, keyframes, scratchFx, plugins
     async function saveSmo3Project() {
       try {
         const zip = new JSZip();
         const project = {
           format: 'ScratchPVStudioProject',
           formatVersion: 1,
-          appVersion: '1.0',
+          appVersion: '2.0',
           savedAt: new Date().toISOString(),
           state: {
-            projectName: state.projectName,
-            stageBgColor: state.stageBgColor,
-            totalFrames: state.totalFrames,
-            currentFrame: state.currentFrame,
-            pxPerFrame: state.pxPerFrame,
-            showGrid: state.showGrid,
-            showBpmGrid: state.showBpmGrid,
-            bpm: state.bpm,
-            bpmOffsetFrames: state.bpmOffsetFrames,
-            bpmSnap: state.bpmSnap,
-            selectedId: state.selectedId,
-            objects: []
+            projectName: state.projectName, stageBgColor: state.stageBgColor,
+            totalFrames: state.totalFrames, currentFrame: state.currentFrame,
+            pxPerFrame: state.pxPerFrame, showGrid: state.showGrid,
+            showBpmGrid: state.showBpmGrid, bpm: state.bpm,
+            bpmOffsetFrames: state.bpmOffsetFrames, bpmSnap: state.bpmSnap,
+            camera: state.camera, selectedId: state.selectedId, objects: []
           },
+          plugins: pluginRegistry.scripts.map(s => ({ name: s.name, code: s.code })),
           audio: null
         };
-
         for (const obj of state.objects) {
           const copy = { ...obj };
           if (obj.type === 'image' && obj.imageDataUrl) {
@@ -2383,29 +2673,18 @@
           }
           project.state.objects.push(copy);
         }
-
         if (state.audio && state.audio.bytes) {
           const ext = state.audio.ext || 'mp3';
           const assetPath = `assets/audio/music.${ext}`;
           zip.file(assetPath, state.audio.bytes);
-          project.audio = {
-            asset: assetPath,
-            name: state.audio.name,
-            mime: state.audio.mime || (ext === 'wav' ? 'audio/wav' : 'audio/mpeg'),
-            ext
-          };
+          project.audio = { asset: assetPath, name: state.audio.name, mime: state.audio.mime || (ext === 'wav' ? 'audio/wav' : 'audio/mpeg'), ext };
         }
-
         zip.file('project.json', JSON.stringify(project, null, 2));
-        zip.file('README.txt', 'Scratch PV Studio project (.smo3)\nZIP-based editable project. Open this file from Scratch PV Studio.\n');
         const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url;
-        a.download = `${(state.projectName || 'pv_project').replace(/[\\/:*?"<>|]/g, '_')}.smo3`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+        a.href = url; a.download = `${(state.projectName || 'pv_project').replace(/[\\/:*?"<>|]/g, '_')}.smo3`;
+        document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1500);
         showToast('.smo3 プロジェクトを保存しました');
       } catch (err) {
@@ -2423,14 +2702,21 @@
         if (project.format !== 'ScratchPVStudioProject' || !project.state || !Array.isArray(project.state.objects)) {
           throw new Error('対応していない .smo3 プロジェクトです');
         }
-        if (project.formatVersion !== 1) throw new Error(`未対応の形式バージョン: ${project.formatVersion}`);
-
         if (state.isPlaying) togglePlayback();
         stopAudioPlayback();
         imageCache.clear();
+
+        if (Array.isArray(project.plugins)) {
+          pluginRegistry.scripts = [];
+          pluginRegistry.effects.clear();
+          pluginRegistry.easings.clear();
+          project.plugins.forEach(p => { if (p && p.code) executePluginScript(p.code, p.name || 'SavedPlugin'); });
+        }
+
         const loadedObjects = [];
         for (const raw of project.state.objects) {
           const obj = { ...raw };
+          ensureEffects(obj); ensureScratchFx(obj); ensureKeyframes(obj); ensurePluginFx(obj);
           if (obj.imageAsset) {
             const entry = zip.file(obj.imageAsset);
             if (!entry) throw new Error(`画像素材が見つかりません: ${obj.imageAsset}`);
@@ -2439,8 +2725,7 @@
             delete obj.imageAsset;
             const img = new Image();
             await new Promise((resolve, reject) => {
-              img.onload = resolve;
-              img.onerror = () => reject(new Error(`画像を読み込めません: ${obj.name || obj.id}`));
+              img.onload = resolve; img.onerror = () => reject(new Error(`画像を読み込めません: ${obj.name || obj.id}`));
               img.src = obj.imageDataUrl;
             });
             imageCache.set(obj.id, img);
@@ -2456,13 +2741,9 @@
           if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
           const decoded = await audioCtx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
           loadedAudio = {
-            name: project.audio.name || 'audio',
-            bytes,
-            audioBuffer: decoded,
-            mime: project.audio.mime || 'audio/mpeg',
-            ext: project.audio.ext || 'mp3',
-            durationSec: decoded.duration,
-            peaks: extractPeaks(decoded, 800)
+            name: project.audio.name || 'audio', bytes, audioBuffer: decoded,
+            mime: project.audio.mime || 'audio/mpeg', ext: project.audio.ext || 'mp3',
+            durationSec: decoded.duration, peaks: extractPeaks(decoded, 800)
           };
         }
 
@@ -2477,14 +2758,14 @@
         state.bpm = Number(saved.bpm) > 0 ? Number(saved.bpm) : 120;
         state.bpmOffsetFrames = Number(saved.bpmOffsetFrames) || 0;
         state.bpmSnap = !!saved.bpmSnap;
+        state.camera = Object.assign(createDefaultCamera(), saved.camera || {});
         state.objects = loadedObjects;
         state.audio = loadedAudio;
         state.selectedId = loadedObjects.some(o => o.id === saved.selectedId) ? saved.selectedId : null;
-        const maxId = loadedObjects.reduce((max, o) => {
+        nextIdCounter = loadedObjects.reduce((max, o) => {
           const m = String(o.id || '').match(/^obj_(\d+)$/);
           return m ? Math.max(max, Number(m[1])) : max;
-        }, 0);
-        nextIdCounter = maxId + 1;
+        }, 0) + 1;
 
         document.getElementById('projectNameInput').value = state.projectName;
         document.getElementById('totalFramesInput').value = state.totalFrames;
@@ -2496,14 +2777,9 @@
         document.getElementById('chkBpmSnap').checked = state.bpmSnap;
         document.getElementById('lblZoom').textContent = Math.round((state.pxPerFrame / 6) * 100) + '%';
         const audioBar = document.getElementById('audioInfoBar');
-        if (state.audio) {
-          document.getElementById('audioFileName').textContent = state.audio.name;
-          audioBar.classList.remove('hidden');
-          audioBar.classList.add('flex');
-        } else {
-          audioBar.classList.add('hidden');
-          audioBar.classList.remove('flex');
-        }
+        if (state.audio) { document.getElementById('audioFileName').textContent = state.audio.name; audioBar.classList.remove('hidden'); audioBar.classList.add('flex'); }
+        else { audioBar.classList.add('hidden'); audioBar.classList.remove('flex'); }
+        syncCameraInputs();
         renderAll();
         updatePlayhead();
         showToast(`.smo3を開きました（素材 ${loadedObjects.length}個）`);
@@ -2520,14 +2796,11 @@
       if (file) await loadSmo3Project(file);
       e.target.value = '';
     });
-
     document.getElementById('btnExportSb3').addEventListener('click', exportToSb3);
 
-    /*************************************************************************
-     * 10. INITIALIZE
-     *************************************************************************/
+    // Initialize
     populateEasingSelect();
-    loadInitialSample();
+    syncCameraInputs();
     renderAll();
   </script>
 </body>
