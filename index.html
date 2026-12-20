@@ -122,6 +122,16 @@
       border-bottom-color: #4f8cff;
       background: rgba(79,140,255,0.08);
     }
+    #startupScreen { position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center;
+      background:radial-gradient(ellipse at 50% 35%,#30384c 0%,#17171f 55%,#101015 100%); transition:opacity .35s ease,visibility .35s ease; }
+    #startupScreen.leaving { opacity:0; visibility:hidden; pointer-events:none; }
+    .startup-card { width:min(460px,calc(100vw - 36px)); padding:34px; border:1px solid #48516a; border-radius:18px;
+      background:rgba(28,30,42,.92); box-shadow:0 24px 90px #0009; text-align:center; }
+    .startup-logo { width:68px;height:68px;margin:0 auto 18px;border-radius:18px;display:grid;place-items:center;
+      font-size:24px;font-weight:900;color:white;background:linear-gradient(135deg,#4f8cff,#bb86fc 58%,#ff6b6b);box-shadow:0 8px 30px #4f8cff55; }
+    .startup-sub { color:#9da7bd;font-size:11px;letter-spacing:.18em;text-transform:uppercase; }
+    .startup-enter { margin-top:24px;padding:11px 30px;border-radius:8px;background:#4f8cff;color:white;font-weight:800;font-size:13px; }
+    .startup-note { margin-top:16px;color:#777f93;font-size:10px;line-height:1.7; }
   </style>
 </head>
 <body>
@@ -251,6 +261,14 @@
           <label class="flex items-center gap-1.5 text-xs text-[#ccc] cursor-pointer">
             <input id="chkGrid" type="checkbox" checked class="accent-[#4f8cff]" />
             グリッド表示
+          </label>
+          <label class="flex items-center gap-1.5 text-[10px] text-[#ffd166] cursor-pointer" title="書き出し画像にグリッド線を焼き込みます">
+            <input id="chkExportGrid" type="checkbox" class="accent-[#ffd166]" />
+            書出しに描画
+          </label>
+          <label class="flex items-center gap-1.5 text-[10px] text-[#8fd3ff] cursor-pointer" title="全エフェクトをフレーム単位で画像化し、Scratchの背景アニメーションとして書き出します">
+            <input id="chkExportFramebuffer" type="checkbox" checked class="accent-[#8fd3ff]" />
+            FB焼き込み
           </label>
         </div>
       </div>
@@ -643,6 +661,7 @@
         <div>
           <div class="text-sm font-bold text-white">🧩 拡張スクリプト（プラグイン）管理</div>
           <div class="text-[10px] text-[#9898a8]">`PVStudio.registerEffect(...)` や `PVStudio.registerEasing(...)` を使って独自機能を自由に追加できます</div>
+          <div class="text-[10px] text-[#ffbf69]">注意：拡張スクリプトはアプリ内でJavaScriptとして実行されます。内容を確認した信頼できる .js のみ読み込んでください。</div>
         </div>
         <button id="btnClosePluginModal" class="text-[#9898a8] hover:text-white text-sm px-1">✕</button>
       </div>
@@ -678,7 +697,7 @@
             <div class="pl-4">return st;</div>
             <div class="pl-2">}</div>
             <div>});</div>
-            <div class="mt-1 text-[#888]">// 同様に PVStudio.registerEasing({ id, name, fn }) も使用可能</div>
+            <div class="mt-1 text-[#888]">// ctx: frame / localFrame / progress / time / fps / obj / clamp / lerp</div><div class="text-[#888]">// params: key / label / default / min / max / step</div><div class="text-[#888]">// PVStudio.registerEasing({ id, name, fn(t) }) / unregisterEffect(id) も使用可能</div>
           </div>
         </div>
       </div>
@@ -764,33 +783,34 @@
     const pluginRegistry = {
       effects: new Map(),   // id -> { id, name, badge, params, apply(st, ctx, params) }
       easings: new Map(),   // id -> { id, name, fn }
-      scripts: []           // [{ id, name, code, enabled }]
+      scripts: [],          // [{ id, name, code, enabled, effects: [], easings: [] }]
+      activeScriptId: null
     };
 
     const PVStudio = {
       version: '2.0',
       registerEasing(def) {
-        if (!def || !def.id || typeof def.fn !== 'function') {
-          throw new Error('registerEasing には id と fn が必要です');
+        if (!def || !/^[a-zA-Z0-9_-]{1,48}$/.test(String(def.id || '')) || typeof def.fn !== 'function') {
+          throw new Error('registerEasing には英数字の id と fn(t) が必要です');
         }
-        const item = { id: String(def.id), name: def.name || def.id, fn: def.fn };
+        const item = { id: String(def.id), name: String(def.name || def.id), fn: def.fn };
         pluginRegistry.easings.set(item.id, item);
         if (!EASING_LIST.some(e => e.id === item.id)) EASING_LIST.push(item);
+        if (pluginRegistry.activeScriptId) { const owner=pluginRegistry.scripts.find(x=>x.id===pluginRegistry.activeScriptId); if(owner && !owner.easings.includes(item.id)) owner.easings.push(item.id); }
         populateEasingSelect();
         return item;
       },
       registerEffect(def) {
-        if (!def || !def.id || typeof def.apply !== 'function') {
-          throw new Error('registerEffect には id と apply(st, ctx, params) が必要です');
+        if (!def || !/^[a-zA-Z0-9_-]{1,48}$/.test(String(def.id || '')) || typeof def.apply !== 'function') {
+          throw new Error('registerEffect には英数字の id と apply(st, ctx, params) が必要です');
         }
-        const item = {
-          id: String(def.id),
-          name: def.name || def.id,
-          badge: def.badge || def.name?.[0] || '★',
-          params: Array.isArray(def.params) ? def.params : [],
-          apply: def.apply
-        };
+        const params = Array.isArray(def.params) ? def.params.map(p => {
+          if (!p || !/^[a-zA-Z0-9_-]{1,48}$/.test(String(p.key || ''))) throw new Error('各パラメータに有効な key が必要です');
+          return { key:String(p.key), label:String(p.label || p.key), default:Number.isFinite(Number(p.default)) ? Number(p.default) : 0, min:Number.isFinite(Number(p.min)) ? Number(p.min) : -100000, max:Number.isFinite(Number(p.max)) ? Number(p.max) : 100000, step:Number.isFinite(Number(p.step)) && Number(p.step)>0 ? Number(p.step) : 'any' };
+        }) : [];
+        const item = { id:String(def.id), name:String(def.name || def.id), badge:String(def.badge || String(def.name || '★')[0]), params, apply:def.apply };
         pluginRegistry.effects.set(item.id, item);
+        if (pluginRegistry.activeScriptId) { const owner=pluginRegistry.scripts.find(x=>x.id===pluginRegistry.activeScriptId); if(owner && !owner.effects.includes(item.id)) owner.effects.push(item.id); }
         if (typeof renderEffectsTab === 'function') renderEffectsTab();
         if (typeof renderTimeline === 'function') renderTimeline();
         if (typeof renderStage === 'function') renderStage();
@@ -816,7 +836,13 @@
         pluginRegistry.presets.set(String(def.id), def);
         return def;
       },
-      showToast(msg, isError = false) { showToast(msg, isError); }
+      showToast(msg, isError = false) { showToast(String(msg), !!isError); },
+      clamp(value, min, max) { return Math.min(Number(max), Math.max(Number(min), Number(value) || 0)); },
+      lerp(a, b, t) { return Number(a) + (Number(b) - Number(a)) * Math.min(1, Math.max(0, Number(t) || 0)); },
+      unregisterEffect(id) { this.unregisterEffectById(id); },
+      unregisterEffectById(id) { this.unregisterEffect(String(id)); },
+      listEffects() { return Array.from(pluginRegistry.effects.values(), e => ({ id:e.id, name:e.name, params:e.params.map(p=>({...p})) })); },
+      listEasings() { return Array.from(pluginRegistry.easings.values(), e => ({ id:e.id, name:e.name })); }
     };
     window.PVStudio = PVStudio;
 
@@ -923,6 +949,8 @@
       pxPerFrame: 6,
       selectedId: null,
       showGrid: true,
+      exportGrid: false,
+      exportFramebuffer: true,
       showBpmGrid: true,
       bpm: 120,
       bpmOffsetFrames: 0,
@@ -1111,37 +1139,42 @@
 
       let st = evalBaseWithKeyframes(obj, frame);
       const fx = ensureEffects(obj);
+      const fxNum = (group, key, fallback = 0) => {
+        const value = Number(group && group[key]);
+        return Number.isFinite(value) ? value : fallback;
+      };
 
-      // Built-in Animation Effects
-      if (fx.shake.on && fx.shake.amp > 0) {
-        const step = Math.floor(localF * Math.max(1, fx.shake.speed) * 0.25);
-        st.x += deterministicNoise(step + 1.37) * fx.shake.amp;
-        st.y += deterministicNoise(step + 71.93) * fx.shake.amp;
+      // Evaluate effects from the object's local timeline on every render/playback frame.
+      if (fx.shake.on && fxNum(fx.shake, 'amp') > 0) {
+        const step = Math.floor(localF * Math.max(1, fxNum(fx.shake, 'speed', 6)) * 0.25);
+        st.x += deterministicNoise(step + 1.37) * fxNum(fx.shake, 'amp');
+        st.y += deterministicNoise(step + 71.93) * fxNum(fx.shake, 'amp');
       }
-      if (fx.bounce.on && fx.bounce.height > 0) {
-        const count = Math.max(0.5, fx.bounce.count);
+      if (fx.bounce.on && fxNum(fx.bounce, 'height') > 0) {
+        const count = Math.max(0.5, fxNum(fx.bounce, 'count', 2));
         const phase = (rawT * count) % 1;
-        st.y += 4 * phase * (1 - phase) * fx.bounce.height;
+        st.y += 4 * phase * (1 - phase) * fxNum(fx.bounce, 'height');
       }
-      if (fx.pulse.on && fx.pulse.amp > 0) {
-        const period = Math.max(4, fx.pulse.period);
+      if (fx.pulse.on && fxNum(fx.pulse, 'amp') > 0) {
+        const period = Math.max(4, fxNum(fx.pulse, 'period', 15));
         const p = (localF % period) / period;
-        st.scale += Math.pow(Math.max(0, Math.sin(p * Math.PI)), 3) * fx.pulse.amp;
+        st.scale += (0.5 - 0.5 * Math.cos(p * Math.PI * 2)) * fxNum(fx.pulse, 'amp');
       }
       if (fx.blink.on) {
-        const period = Math.max(2, fx.blink.period);
+        const period = Math.max(2, fxNum(fx.blink, 'period', 10));
         const p = (localF % period) / period;
-        const offThreshold = 1 - Math.min(0.95, Math.max(0.05, fx.blink.offRatio / 100));
+        const offThreshold = 1 - Math.min(0.95, Math.max(0.05, fxNum(fx.blink, 'offRatio', 50) / 100));
         if (p >= offThreshold) st.ghost = 100;
       }
       if (fx.fade.on) {
-        let opacity = 1 - Math.min(100, Math.max(0, st.ghost)) / 100;
-        const fadeIn = Math.max(0, fx.fade.inFrames);
-        const fadeOut = Math.max(0, fx.fade.outFrames);
-        if (fadeIn > 0 && localF < fadeIn) opacity *= Math.max(0, Math.min(1, localF / fadeIn));
+        const baseOpacity = 1 - Math.min(100, Math.max(0, Number(st.ghost) || 0)) / 100;
+        const fadeIn = Math.max(0, fxNum(fx.fade, 'inFrames', 10));
+        const fadeOut = Math.max(0, fxNum(fx.fade, 'outFrames', 10));
+        let fadeFactor = 1;
+        if (fadeIn > 0 && localF < fadeIn) fadeFactor *= Math.max(0, Math.min(1, localF / fadeIn));
         const remF = Math.max(0, obj.endFrame - frame);
-        if (fadeOut > 0 && remF < fadeOut) opacity *= Math.max(0, Math.min(1, remF / fadeOut));
-        st.ghost = (1 - opacity) * 100;
+        if (fadeOut > 0 && remF < fadeOut) fadeFactor *= Math.max(0, Math.min(1, remF / fadeOut));
+        st.ghost = (1 - baseOpacity * fadeFactor) * 100;
       }
 
       if (fx.zoomPunch && fx.zoomPunch.on && fx.zoomPunch.amp > 0) {
@@ -1171,8 +1204,8 @@
           params[p.key] = conf.params && conf.params[p.key] !== undefined ? conf.params[p.key] : p.default;
         });
         try {
-          const out = def.apply({ ...st }, { frame, localFrame: localF, duration, t: rawT, obj, FPS }, params);
-          if (out && typeof out === 'object') st = out;
+          const out = def.apply({ ...st }, { frame, localFrame: localF, duration, t: rawT, progress:rawT, time:frame/FPS, fps:FPS, obj, FPS, clamp:PVStudio.clamp, lerp:PVStudio.lerp }, params);
+          if (out && typeof out === 'object') { for (const key of ['x','y','scale','rot','ghost','color','brightness','fisheye','whirl','pixelate','mosaic']) if (out[key] !== undefined && Number.isFinite(Number(out[key]))) st[key]=Number(out[key]); }
         } catch (err) {
           console.error(`Plugin effect "${id}" error:`, err);
         }
@@ -1191,7 +1224,15 @@
      * 4. STAGE RENDERING (480x360 Canvas)
      *************************************************************************/
     const stageCanvas = document.getElementById('stageCanvas');
-    const ctx = stageCanvas.getContext('2d');
+    // Render into an isolated 480x360 framebuffer first; the visible stage is only a presentation surface.
+    const framebufferCanvas = document.createElement('canvas');
+    framebufferCanvas.width = 480; framebufferCanvas.height = 360;
+    let ctx = framebufferCanvas.getContext('2d', { willReadFrequently: true });
+    const displayCtx = stageCanvas.getContext('2d');
+    const objectLayerCanvas = document.createElement('canvas');
+    objectLayerCanvas.width = 480; objectLayerCanvas.height = 360;
+    const objectCtx = objectLayerCanvas.getContext('2d', { willReadFrequently: true });
+    let isFramebufferExporting = false;
 
     function drawStar(c, cx, cy, spikes, outerR, innerR) {
       let rot = Math.PI / 2 * 3;
@@ -1206,6 +1247,68 @@
       }
       c.lineTo(cx, cy - outerR);
       c.closePath();
+    }
+
+    // Keep the entire source image visible inside the 480x360 stage.
+    // High-resolution sources remain intact in memory; only their preview draw size is fitted.
+    function getImageDisplaySize(obj, img) {
+      const sourceW = Math.max(1, Number(obj.imgWidth) || img.naturalWidth || img.width || 1);
+      const sourceH = Math.max(1, Number(obj.imgHeight) || img.naturalHeight || img.height || 1);
+      const fit = Math.min(1, 464 / sourceW, 344 / sourceH);
+      return { width: Math.max(1, sourceW * fit), height: Math.max(1, sourceH * fit) };
+    }
+
+    function applyScratchPixelEffects(layerCanvas, st) {
+      const fish = Number(st.fisheye) || 0;
+      const whirl = Number(st.whirl) || 0;
+      const pixelate = Math.max(0, Number(st.pixelate) || 0);
+      const mosaic = Math.max(0, Number(st.mosaic) || 0);
+      if (!fish && !whirl && !pixelate && !mosaic) return;
+      const c = layerCanvas.getContext('2d', { willReadFrequently: true });
+      const w = layerCanvas.width, h = layerCanvas.height;
+      const image = c.getImageData(0, 0, w, h), src = new Uint8ClampedArray(image.data), d = image.data;
+      let minX=w, minY=h, maxX=-1, maxY=-1;
+      for (let y=0; y<h; y++) for (let x=0; x<w; x++) {
+        if (src[(y*w+x)*4+3] > 2) { if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; }
+      }
+      if (maxX < minX || maxY < minY) return;
+      const bw=maxX-minX+1, bh=maxY-minY+1, cx=(minX+maxX)/2, cy=(minY+maxY)/2;
+      const rx=Math.max(1,bw/2), ry=Math.max(1,bh/2);
+      const block=Math.max(1,Math.round(1+pixelate*.22));
+      const tiles=Math.max(1,Math.min(16,1+Math.round(mosaic/8)));
+      for(let y=minY;y<=maxY;y++) for(let x=minX;x<=maxX;x++) {
+        const di=(y*w+x)*4;
+        if(src[di+3]===0) continue;
+        let sx=x, sy=y;
+        if(mosaic>0) {
+          sx=minX+(((x-minX)*tiles)%bw);
+          sy=minY+(((y-minY)*tiles)%bh);
+        }
+        if(pixelate>0) {
+          sx=minX+Math.floor((sx-minX)/block)*block;
+          sy=minY+Math.floor((sy-minY)/block)*block;
+        }
+        if(fish || whirl) {
+          const nx=(sx-cx)/rx, ny=(sy-cy)/ry, r=Math.min(1,Math.hypot(nx,ny));
+          if(fish) {
+            const power=Math.max(-1,Math.min(2,fish/100));
+            const mapped=Math.pow(r,Math.max(.15,1+power*.8));
+            const scale=r>0?mapped/r:1;
+            sx=cx+nx*scale*rx; sy=cy+ny*scale*ry;
+          }
+          if(whirl) {
+            const a=(whirl*Math.PI/180)*Math.pow(1-r,2);
+            const dx=sx-cx, dy=sy-cy;
+            sx=cx+dx*Math.cos(a)-dy*Math.sin(a);
+            sy=cy+dx*Math.sin(a)+dy*Math.cos(a);
+          }
+        }
+        sx=Math.max(minX,Math.min(maxX,Math.round(sx)));
+        sy=Math.max(minY,Math.min(maxY,Math.round(sy)));
+        const si=(sy*w+sx)*4;
+        d[di]=src[si]; d[di+1]=src[si+1]; d[di+2]=src[si+2]; d[di+3]=src[si+3];
+      }
+      c.putImageData(image,0,0);
     }
 
     function renderStage() {
@@ -1226,10 +1329,13 @@
         ctx.restore();
       }
 
+      const mainCtx = ctx;
       for (const obj of state.objects) {
         const st = evalObjectAtFrame(obj, state.currentFrame, true);
         if (!st.visible) continue;
 
+        objectCtx.clearRect(0, 0, w, h);
+        ctx = objectCtx;
         ctx.save();
         const cx = 240 + st.x;
         const cy = 180 - st.y;
@@ -1265,16 +1371,60 @@
             let x0 = obj.textAlign==='left' ? -maxLineW/2 : (obj.textAlign==='right' ? maxLineW/2-lineW : -lineW/2);
             const y0=(lineIndex-(lines.length-1)/2)*lh;
             if (obj.textDirection === 'vertical') {
-              lineChars.forEach((ch,ci)=>{ const idx=globalIndex++; if(anim==='typewriter' && idx>localF) return; ctx.save(); let yy=y0+(ci-(lineChars.length-1)/2)*((obj.fontSize||40)+spacing); let xx=0; if(anim==='wave') xx=Math.sin(localF*.35+idx*.55)*10; if(anim==='scatter'){xx=Math.sin(idx*91.7)*22*(1-Math.min(1,localF/18));yy+=Math.cos(idx*37.1)*18*(1-Math.min(1,localF/18));} if(anim==='pop')ctx.globalAlpha*=Math.min(1,(localF-idx*2+1)/6); const rot=/[、。，．ー（）「」『』：；！？]/.test(ch)&&!/[（）「」『』]/.test(ch)?Math.PI/2:0; ctx.translate(xx,yy);ctx.rotate(rot); if(obj.textStrokeWidth>0){ctx.strokeStyle=obj.textStrokeColor||'#000';ctx.lineWidth=obj.textStrokeWidth;ctx.strokeText(ch,0,0);} ctx.fillStyle=obj.textColor||'#fff';ctx.fillText(ch,0,0);ctx.restore(); });
+              lineChars.forEach((ch,ci)=>{ const idx=globalIndex++; if(anim==='typewriter' && idx>localF) return; ctx.save(); let yy=y0+(ci-(lineChars.length-1)/2)*((obj.fontSize||40)+spacing); let xx=0; if(anim==='wave') xx=Math.sin(localF*.35+idx*.55)*10; if(anim==='scatter'){xx=Math.sin(idx*91.7)*22*(1-Math.min(1,localF/18));yy+=Math.cos(idx*37.1)*18*(1-Math.min(1,localF/18));} if(anim==='slot' && /[0-9]/.test(ch)){const q=Math.max(0,Math.min(1,(localF-idx*2)/8));ch=String((Number(ch)+Math.floor((1-q)*7))%10);} if(anim==='pop'){const q=Math.max(.05,Math.min(1,(localF-idx*2+1)/6));ctx.globalAlpha*=q;ctx.translate(0,0);ctx.scale(q,q);} const rot=/[、。，．ー（）「」『』：；！？]/.test(ch)&&!/[（）「」『』]/.test(ch)?Math.PI/2:0; ctx.translate(xx,yy);ctx.rotate(rot); if(obj.textStrokeWidth>0){
+  ctx.strokeStyle=obj.textStrokeColor||'#000';
+  ctx.lineWidth=obj.textStrokeWidth;
+  ctx.strokeText(ch, xx + widths[ci] / 2, yy);
+}
+ctx.fillStyle=obj.textColor||'#fff';
+ctx.fillText(ch, xx + widths[ci] / 2, yy);ctx.restore(); });
             } else {
-              let xx=x0; lineChars.forEach((ch,ci)=>{const idx=globalIndex++; if(anim==='typewriter' && idx>localF) return; ctx.save(); let yy=y0; if(anim==='wave') yy+=Math.sin(localF*.35+idx*.55)*10; if(anim==='scatter'){xx+=Math.sin(idx*91.7)*22*(1-Math.min(1,localF/18));yy+=Math.cos(idx*37.1)*18*(1-Math.min(1,localF/18));} if(anim==='pop'){const q=Math.max(.05,Math.min(1,(localF-idx*2+1)/6));ctx.translate(xx+widths[ci]/2,yy);ctx.scale(q,q);xx-=widths[ci]/2;} if(anim==='slot' && /[0-9]/.test(ch)){const q=Math.max(0,Math.min(1,(localF-idx*2)/8));ch=String((Number(ch)+Math.floor((1-q)*7))%10);} if(anim==='pop')ctx.globalAlpha*=Math.min(1,(localF-idx*2+1)/6); if(obj.textStrokeWidth>0){ctx.strokeStyle=obj.textStrokeColor||'#000';ctx.lineWidth=obj.textStrokeWidth;ctx.strokeText(ch,0,0);} ctx.fillStyle=obj.textColor||'#fff';ctx.fillText(ch,0,0);ctx.restore(); xx+=widths[ci]; });
+              // Draw each glyph at its own measured position. Previously every glyph
+              // was drawn at (0, 0), causing the whole string to overlap as one character.
+              let xx = x0;
+              lineChars.forEach((originalChar, ci) => {
+                const idx = globalIndex++;
+                if (anim === 'typewriter' && idx > localF) return;
+
+                let ch = originalChar;
+                let yy = y0;
+                let drawX = xx;
+                if (anim === 'wave') yy += Math.sin(localF * .35 + idx * .55) * 10;
+                if (anim === 'scatter') {
+                  drawX += Math.sin(idx * 91.7) * 22 * (1 - Math.min(1, localF / 18));
+                  yy += Math.cos(idx * 37.1) * 18 * (1 - Math.min(1, localF / 18));
+                }
+                if (anim === 'slot' && /[0-9]/.test(ch)) {
+                  const q = Math.max(0, Math.min(1, (localF - idx * 2) / 8));
+                  ch = String((Number(ch) + Math.floor((1 - q) * 7)) % 10);
+                }
+
+                ctx.save();
+                // Center the glyph in its measured advance so Japanese and Latin
+                // characters retain their individual spacing.
+                ctx.translate(drawX + widths[ci] / 2, yy);
+                if (anim === 'pop') {
+                  const q = Math.max(.05, Math.min(1, (localF - idx * 2 + 1) / 6));
+                  ctx.scale(q, q);
+                  ctx.globalAlpha *= Math.min(1, (localF - idx * 2 + 1) / 6);
+                }
+                if (obj.textStrokeWidth > 0) {
+                  ctx.strokeStyle = obj.textStrokeColor || '#000';
+                  ctx.lineWidth = obj.textStrokeWidth;
+                  ctx.strokeText(ch, 0, 0);
+                }
+                ctx.fillStyle = obj.textColor || '#fff';
+                ctx.fillText(ch, 0, 0);
+                ctx.restore();
+                xx += widths[ci];
+              });
             }
           });
         } else if (obj.type === 'shape') {
           const sz = obj.shapeSize || 100; const sw = Number(obj.shapeWidth)||sz; const sh=Number(obj.shapeHeight)||sz; const stype=obj.shapeType||'rect';
           ctx.fillStyle = obj.shapeColor || '#ff6b6b'; ctx.strokeStyle=obj.strokeColor||'transparent'; ctx.lineWidth=Number(obj.strokeWidth)||0;
           ctx.beginPath();
-          if(stype==='rect')ctx.rect(-sw/2,-sh/2,sw,sh);
+          if(stype==='rect'){const side=Math.max(1,Number(obj.shapeSize)||Math.min(sw,sh)||100);ctx.rect(-side/2,-side/2,side,side);}
           else if(stype==='roundRect'){const r=Math.min(Number(obj.cornerRadius)||16,sw/2,sh/2);ctx.roundRect(-sw/2,-sh/2,sw,sh,r);}
           else if(stype==='circle')ctx.arc(0,0,sz/2,0,Math.PI*2); else if(stype==='ellipse')ctx.ellipse(0,0,sw/2,sh/2,0,0,Math.PI*2);
           else if(stype==='diamond'){ctx.moveTo(0,-sh/2);ctx.lineTo(sw/2,0);ctx.lineTo(0,sh/2);ctx.lineTo(-sw/2,0);ctx.closePath();}
@@ -1302,14 +1452,13 @@
               if (cursor < 0) { img = frame.img; break; }
             }
           }
-          if (img && img.complete) {
-            const iw = obj.imgWidth || img.naturalWidth;
-            const ih = obj.imgHeight || img.naturalHeight;
+          if (img && (img.complete || img instanceof ImageBitmap)) {
+            const { width: iw, height: ih } = getImageDisplaySize(obj, img);
             ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
           }
         }
         };
-        const drawTile = (ix,iy) => { ctx.save(); const dx=(ix-(tilesX-1)/2)*(obj.imgWidth||obj.shapeSize||120)*1.05; const dy=(iy-(tilesY-1)/2)*(obj.imgHeight||obj.shapeSize||100)*1.05; ctx.translate(dx,dy); if(obj.flipY)ctx.scale(1,-1); drawContent(); ctx.restore(); };
+        const drawTile = (ix,iy) => { ctx.save(); let tileW=Number(obj.imgWidth)||obj.shapeSize||120, tileH=Number(obj.imgHeight)||obj.shapeSize||100; if(obj.type==='image'){const cached=imageCache.get(obj.id);if(cached){const fitted=getImageDisplaySize(obj,cached);tileW=fitted.width;tileH=fitted.height;}} const dx=(ix-(tilesX-1)/2)*tileW*1.05; const dy=(iy-(tilesY-1)/2)*tileH*1.05; ctx.translate(dx,dy); if(obj.flipY)ctx.scale(1,-1); drawContent(); ctx.restore(); };
         if(obj.mask && obj.mask!=='none'){
           ctx.save();ctx.beginPath();const mw=Number(obj.maskWidth)||180,mh=Number(obj.maskHeight)||120;
           if(obj.mask==='slitH')ctx.rect(-240,-mh/2,480,mh);else if(obj.mask==='slitV')ctx.rect(-mw/2,-180,mw,360);else if(obj.mask==='circle')ctx.arc(0,0,Math.min(mw,mh)/2,0,Math.PI*2);else if(obj.mask==='ellipse')ctx.ellipse(0,0,mw/2,mh/2,0,0,Math.PI*2);else if(obj.mask==='diamond'){ctx.moveTo(0,-mh/2);ctx.lineTo(mw/2,0);ctx.lineTo(0,mh/2);ctx.lineTo(-mw/2,0);ctx.closePath();}else if(obj.mask==='roundRect')ctx.roundRect(-mw/2,-mh/2,mw,mh,Math.min(24,mw/4,mh/4));
@@ -1318,7 +1467,7 @@
         } else { for(let ty=0;ty<tilesY;ty++)for(let tx=0;tx<tilesX;tx++)drawTile(tx,ty); }
         ctx.globalCompositeOperation = 'source-over';
         ctx.filter = 'none';
-        if (obj.id === state.selectedId) {
+        if (obj.id === state.selectedId && !isFramebufferExporting) {
           ctx.globalAlpha = 1;
           ctx.strokeStyle = '#4f8cff';
           ctx.lineWidth = 2 / s;
@@ -1326,13 +1475,24 @@
           ctx.strokeRect(-45, -28, 90, 56);
         }
         ctx.restore();
+        ctx = mainCtx;
+        applyScratchPixelEffects(objectLayerCanvas, st);
+        ctx.save();
+        ctx.globalCompositeOperation = obj.blendMode || 'source-over';
+        ctx.drawImage(objectLayerCanvas, 0, 0);
+        ctx.restore();
       }
+      ctx = mainCtx;
       applyGlobalPostFx(ctx, w, h);
+      if (!isFramebufferExporting) {
+        displayCtx.clearRect(0, 0, w, h);
+        displayCtx.drawImage(framebufferCanvas, 0, 0);
+      }
       document.getElementById('cameraActiveBadge').classList.toggle('hidden', !state.camera?.enabled);
     }
 
     function hexRgb(hex){const n=parseInt(String(hex||'#000000').replace('#',''),16);return [(n>>16)&255,(n>>8)&255,n&255];}
-    function applyGlobalPostFx(c,w,h){const f=state.postFx||{};if(!(f.rgb||f.fisheye||f.threshold||f.grain||f.scanline||f.duo||f.glow))return;try{const im=c.getImageData(0,0,w,h),d=im.data,src=new Uint8ClampedArray(d);const dark=hexRgb(f.duoDark),light=hexRgb(f.duoLight),shift=Math.min(20,Math.max(0,Number(f.rgb)||0)),grain=Math.min(100,Number(f.grain)||0),scan=Math.min(100,Number(f.scanline)||0),thr=Number(f.threshold)||0,fish=(Number(f.fisheye)||0)/100;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;let r=src[i],g=src[i+1],b=src[i+2];if(shift){r=src[(y*w+Math.min(w-1,x+shift))*4];b=src[(y*w+Math.max(0,x-shift))*4+2];}if(fish){const nx=(x-w/2)/(w/2),ny=(y-h/2)/(h/2),rr=nx*nx+ny*ny,k=1+fish*.45*rr,sx=Math.max(0,Math.min(w-1,Math.round(w/2+nx*k*w/2))),sy=Math.max(0,Math.min(h-1,Math.round(h/2+ny*k*h/2))),si=(sy*w+sx)*4;r=src[si];g=src[si+1];b=src[si+2];}if(thr){const v=(r+g+b)/3>=thr?255:0;r=g=b=v;}if(f.duo){const v=(r+g+b)/765; r=dark[0]*(1-v)+light[0]*v;g=dark[1]*(1-v)+light[1]*v;b=dark[2]*(1-v)+light[2]*v;}if(grain){const n=(Math.sin(x*12.9898+y*78.233+state.currentFrame*3.1)*43758.5453%1)*grain*1.8;r+=n;g+=n;b+=n;}if(scan&&y%2===0){const k=1-scan/140;r*=k;g*=k;b*=k;}d[i]=r;d[i+1]=g;d[i+2]=b;}c.putImageData(im,0,0);if(Number(f.glow)>0){const glowCanvas=document.createElement('canvas');glowCanvas.width=w;glowCanvas.height=h;glowCanvas.getContext('2d').drawImage(stageCanvas,0,0);c.save();c.globalCompositeOperation='screen';c.globalAlpha=Math.min(.5,Number(f.glow)*.05);c.filter=`blur(${Math.min(8,Number(f.glow))}px)`;c.drawImage(glowCanvas,0,0);c.restore();}}catch(e){console.warn('PostFX skipped:',e);}}
+    function applyGlobalPostFx(c,w,h){const f=state.postFx||{};if(!(f.rgb||f.fisheye||f.threshold||f.grain||f.scanline||f.duo||f.glow))return;try{const im=c.getImageData(0,0,w,h),d=im.data,src=new Uint8ClampedArray(d);const dark=hexRgb(f.duoDark),light=hexRgb(f.duoLight),shift=Math.min(20,Math.max(0,Number(f.rgb)||0)),grain=Math.min(100,Number(f.grain)||0),scan=Math.min(100,Number(f.scanline)||0),thr=Number(f.threshold)||0,fish=(Number(f.fisheye)||0)/100;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;let r=src[i],g=src[i+1],b=src[i+2];if(shift){r=src[(y*w+Math.min(w-1,x+shift))*4];b=src[(y*w+Math.max(0,x-shift))*4+2];}if(fish){const nx=(x-w/2)/(w/2),ny=(y-h/2)/(h/2),rr=nx*nx+ny*ny,k=1+fish*.45*rr,sx=Math.max(0,Math.min(w-1,Math.round(w/2+nx*k*w/2))),sy=Math.max(0,Math.min(h-1,Math.round(h/2+ny*k*h/2))),si=(sy*w+sx)*4;r=src[si];g=src[si+1];b=src[si+2];}if(thr){const v=(r+g+b)/3>=thr?255:0;r=g=b=v;}if(f.duo){const v=(r+g+b)/765; r=dark[0]*(1-v)+light[0]*v;g=dark[1]*(1-v)+light[1]*v;b=dark[2]*(1-v)+light[2]*v;}if(grain){const n=(Math.sin(x*12.9898+y*78.233+state.currentFrame*3.1)*43758.5453%1)*grain*1.8;r+=n;g+=n;b+=n;}if(scan&&y%2===0){const k=1-scan/140;r*=k;g*=k;b*=k;}d[i]=r;d[i+1]=g;d[i+2]=b;}c.putImageData(im,0,0);if(Number(f.glow)>0){const glowCanvas=document.createElement('canvas');glowCanvas.width=w;glowCanvas.height=h;glowCanvas.getContext('2d').drawImage(c.canvas,0,0);c.save();c.globalCompositeOperation='screen';c.globalAlpha=Math.min(.5,Number(f.glow)*.05);c.filter=`blur(${Math.min(8,Number(f.glow))}px)`;c.drawImage(glowCanvas,0,0);c.restore();}}catch(e){console.warn('PostFX skipped:',e);}}
 
     let isDraggingStage = false;
     let dragStartMouse = { x: 0, y: 0 };
@@ -1610,7 +1770,7 @@
                 return `
                   <div>
                     <label class="text-[10px] text-[#888] block">${p.label || p.key}</label>
-                    <input data-pk="${p.key}" type="number" step="any" value="${val}" class="input-dark w-full text-right" />
+                    <input data-pk="${p.key}" type="number" min="${p.min}" max="${p.max}" step="${p.step}" value="${val}" class="input-dark w-full text-right" />
                   </div>
                 `;
               }).join('')}
@@ -1626,7 +1786,7 @@
           });
           box.querySelectorAll('input[type="number"]').forEach(inp => {
             inp.addEventListener('input', () => {
-              conf.params[inp.dataset.pk] = parseFloat(inp.value) || 0;
+              const meta=def.params.find(p=>p.key===inp.dataset.pk); let value=Number(inp.value); if(!Number.isFinite(value)) value=meta?.default ?? 0; if(meta) value=Math.min(meta.max,Math.max(meta.min,value)); conf.params[inp.dataset.pk]=value; inp.value=String(value);
               renderStage();
             });
           });
@@ -2042,23 +2202,34 @@
     });
 
     // Plugin Manager UI
-    const SAMPLE_PLUGIN_CODE = `// サンプル: ふわふわ浮遊エフェクト & 独自イージング
+    const SAMPLE_PLUGIN_CODE = `// PV Studio 拡張APIサンプル：複数エフェクト + イージング
 PVStudio.registerEffect({
-  id: 'float',
-  name: 'ふわふわ (Float)',
-  badge: '浮',
+  id: 'float', name: 'ふわふわ (Float)', badge: '浮',
   params: [
-    { key: 'amp', label: '揺れ幅(px)', default: 18 },
-    { key: 'speed', label: '速度', default: 0.15 }
+    { key: 'amp', label: '揺れ幅(px)', default: 18, min: 0, max: 100 },
+    { key: 'speed', label: '速度', default: 0.15, min: 0.01, max: 2, step: 0.01 }
   ],
-  apply(st, ctx, params) {
-    st.y += Math.sin(ctx.localFrame * params.speed) * params.amp;
-    st.rot += Math.cos(ctx.localFrame * params.speed) * 4;
+  apply(st, ctx, p) {
+    st.y += Math.sin(ctx.localFrame * p.speed) * p.amp;
+    st.rot += Math.cos(ctx.localFrame * p.speed) * 4;
     return st;
   }
 });
 
-PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しました！');`;
+PVStudio.registerEffect({
+  id: 'swing', name: '左右スイング', badge: '↔',
+  params: [{ key: 'angle', label: '角度', default: 12, min: 0, max: 90 }],
+  apply(st, ctx, p) {
+    st.rot += Math.sin(ctx.progress * Math.PI * 4) * p.angle;
+    return st;
+  }
+});
+
+PVStudio.registerEasing({
+  id: 'plugin_smoothstep', name: 'Plugin: Smooth Step',
+  fn(t) { return t * t * (3 - 2 * t); }
+});
+PVStudio.showToast('Float / Swing / Smooth Step を登録しました');`;
 
     function renderPluginList() {
       const el = document.getElementById('pluginList');
@@ -2075,28 +2246,35 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
           <button class="btn text-[10px] text-[#ff6b6b] hover:underline ml-2">削除</button>
         `;
         row.querySelector('button').addEventListener('click', () => {
+          const removed=pluginRegistry.scripts[idx];
+          (removed.effects || []).forEach(id => PVStudio.unregisterEffect(id));
+          (removed.easings || []).forEach(id => PVStudio.unregisterEasing(id));
           pluginRegistry.scripts.splice(idx, 1);
-          renderPluginList();
-          showToast('スクリプトを一覧から削除しました（再読込で完全解除）');
+          renderPluginList(); renderEffectsTab(); renderTimeline(); renderStage();
+          showToast('スクリプトと登録機能を解除しました');
         });
         el.appendChild(row);
       });
     }
 
     function executePluginScript(code, name = 'カスタムスクリプト') {
+      const id='sc_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
+      const record={ id, name:String(name || 'カスタムスクリプト'), code:String(code), enabled:true, effects:[], easings:[] };
+      pluginRegistry.scripts.push(record);
+      pluginRegistry.activeScriptId=id;
       try {
-        const fn = new Function('PVStudio', code);
+        const fn = new Function('PVStudio', `'use strict';\n${record.code}`);
         fn(PVStudio);
-        pluginRegistry.scripts.push({ id: 'sc_' + Date.now(), name, code, enabled: true });
-        renderPluginList();
-        renderEffectsTab();
-        renderTimeline();
-        renderStage();
-        showToast(`スクリプト「${name}」を実行・登録しました`);
+        renderPluginList(); renderEffectsTab(); renderTimeline(); renderStage();
+        showToast(`スクリプト「${record.name}」を実行・登録しました`);
+        return true;
       } catch (err) {
-        console.error(err);
-        showToast(`スクリプトエラー: ${err.message}`, true);
-      }
+        (record.effects || []).forEach(eid=>PVStudio.unregisterEffect(eid));
+        (record.easings || []).forEach(eid=>PVStudio.unregisterEasing(eid));
+        pluginRegistry.scripts=pluginRegistry.scripts.filter(x=>x.id!==id);
+        console.error(err); showToast(`スクリプトエラー: ${err.message}`, true);
+        return false;
+      } finally { pluginRegistry.activeScriptId=null; }
     }
 
     document.getElementById('btnOpenPluginManager').addEventListener('click', () => {
@@ -2140,6 +2318,8 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
     document.getElementById('projectNameInput').addEventListener('input', (e) => { state.projectName = e.target.value.trim() || 'pv_project'; });
     document.getElementById('stageBgColorInput').addEventListener('input', (e) => { state.stageBgColor = e.target.value; renderStage(); });
     document.getElementById('chkGrid').addEventListener('change', (e) => { state.showGrid = e.target.checked; renderStage(); });
+    document.getElementById('chkExportGrid').addEventListener('change', e => { state.exportGrid = e.target.checked; });
+    document.getElementById('chkExportFramebuffer').addEventListener('change', e => { state.exportFramebuffer = e.target.checked; });
     document.getElementById('btnZoomIn').addEventListener('click', () => {
       state.pxPerFrame = Math.min(20, state.pxPerFrame + 2);
       document.getElementById('lblZoom').textContent = Math.round((state.pxPerFrame / 6) * 100) + '%';
@@ -2234,7 +2414,7 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
         const sf = state.currentFrame;
         state.objects.push({
           id, name: `${label}${nextIdCounter}`, type: 'shape', layer: 1,
-          shapeType, shapeColor: '#ff6b6b', shapeSize: 100, shapeWidth: shapeType==='flash'?480:180, shapeHeight: shapeType==='flash'?360:100, strokeColor:'#ffffff', strokeWidth:shapeType==='line'||shapeType==='wave'?3:0, cornerRadius:18, waveAmp:14, waveFreq:3, dotCols:8, dotRows:6, dotSize:3,
+          shapeType, shapeColor: '#ff6b6b', shapeSize: 100, shapeWidth: shapeType==='flash'?480:(shapeType==='rect'?100:180), shapeHeight: shapeType==='flash'?360:100, strokeColor:'#ffffff', strokeWidth:shapeType==='line'||shapeType==='wave'?3:0, cornerRadius:18, waveAmp:14, waveFreq:3, dotCols:8, dotRows:6, dotSize:3,
           startFrame: sf, endFrame: Math.min(state.totalFrames, sf + 60), easing: '0',
           xStart: 0, xEnd: 0, yStart: 0, yEnd: 0, scaleStart: 100, scaleEnd: 100,
           rotStart: 0, rotEnd: 0, ghostStart: 0, ghostEnd: 0,
@@ -2325,9 +2505,8 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
             img.onload = () => {
               pushHistory();
               const id = 'obj_' + (nextIdCounter++);
-              let iw = img.naturalWidth, ih = img.naturalHeight;
-              const maxDim = 220;
-              if (iw > maxDim || ih > maxDim) { const ratio = Math.min(maxDim / iw, maxDim / ih); iw = Math.round(iw * ratio); ih = Math.round(ih * ratio); }
+              // Preserve the original resolution; the stage renderer fits oversized images without cropping.
+              const iw = img.naturalWidth, ih = img.naturalHeight;
               const sf = state.currentFrame;
               imageCache.set(id, img);
               state.objects.push({
@@ -2608,8 +2787,8 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          let iw = img.naturalWidth, ih = img.naturalHeight;
-          if (iw > 220 || ih > 220) { const r = Math.min(220 / iw, 220 / ih); iw = Math.round(iw * r); ih = Math.round(ih * r); }
+          // Preserve original EXO image resolution; preview fitting is handled at draw time.
+          const iw = img.naturalWidth, ih = img.naturalHeight;
           const tempId = 'exo_img_' + (nextIdCounter++);
           imageCache.set(tempId, img);
           finalizeExoImport({ id: tempId, name: file.name.replace(/\.[^/.]+$/, ''), imageDataUrl: reader.result, imageMime: file.type || 'image/png', imgWidth: iw, imgHeight: ih });
@@ -2708,35 +2887,308 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
      *************************************************************************/
     function buildSvgForObject(obj) {
       if (obj.type === 'text') {
-        const lines = (obj.textContent || '').split('\n');
-        const fs = obj.fontSize || 40, lh = fs * 1.15, w = 480, h = 240, cx = 240, cy = 120;
-        const startY = cy - ((lines.length - 1) * lh) / 2;
-        const tspans = lines.map((l, idx) => `<tspan x="${cx}" y="${(startY + idx * lh).toFixed(1)}">${escapeXml(l)}</tspan>`).join('');
-        const innerText = `<text x="${cx}" y="${cy}" fill="${obj.textColor}" font-size="${fs}" font-weight="900" font-family="Noto Sans JP, sans-serif" text-anchor="middle" dominant-baseline="central">${tspans}</text>`;
-        const bodyText = obj.flipX ? `<g transform="translate(${cx * 2}, 0) scale(-1, 1)">${innerText}</g>` : innerText;
-        return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${bodyText}</svg>`, cx, cy };
-      }
-      const sz = obj.shapeSize || 100, pad = 16, dim = sz + pad * 2, c = dim / 2;
-      let shapeEl = '';
-      if (obj.shapeType === 'rect') shapeEl = `<rect x="${pad}" y="${pad}" width="${sz}" height="${sz}" fill="${obj.shapeColor}"/>`;
-      else if (obj.shapeType === 'circle') shapeEl = `<circle cx="${c}" cy="${c}" r="${sz / 2}" fill="${obj.shapeColor}"/>`;
-      else {
-        const pts = []; let rot = Math.PI / 2 * 3; const step = Math.PI / 5;
-        for (let i = 0; i < 5; i++) {
-          pts.push(`${(c + Math.cos(rot) * (sz / 2)).toFixed(1)},${(c + Math.sin(rot) * (sz / 2)).toFixed(1)}`); rot += step;
-          pts.push(`${(c + Math.cos(rot) * (sz / 4.2)).toFixed(1)},${(c + Math.sin(rot) * (sz / 4.2)).toFixed(1)}`); rot += step;
+        const rawText = String(obj.textContent || '');
+        const lines = rawText.split('\n');
+        const fs = Math.max(8, Number(obj.fontSize) || 40);
+        const lhRatio = Math.max(0.5, Number(obj.lineHeight) || 1.15);
+        const lh = fs * lhRatio;
+        const strokeW = Math.max(0, Number(obj.textStrokeWidth) || 0);
+        const letterSpacing = Number(obj.letterSpacing) || 0;
+        const fontFamily = obj.fontFamily || 'Noto Sans JP';
+        const fontWeight = obj.fontWeight || 900;
+        const textAlign = obj.textAlign || 'center';
+        const isVertical = obj.textDirection === 'vertical';
+
+        // Measure actual text bounds on Canvas to prevent left/right/top/bottom clipping in Scratch
+        const mc = document.createElement('canvas').getContext('2d');
+        mc.font = `${fontWeight} ${fs}px "${fontFamily}", "Noto Sans JP", sans-serif`;
+
+        const measureLineWidth = (line) => {
+          const chars = [...line];
+          if (chars.length === 0) return 0;
+          let total = 0;
+          for (let i = 0; i < chars.length; i++) {
+            total += mc.measureText(chars[i]).width;
+            if (i < chars.length - 1) total += letterSpacing;
+          }
+          return Math.max(0, total);
+        };
+
+        let contentW = 0;
+        let contentH = 0;
+        if (isVertical) {
+          const maxCols = Math.max(1, lines.length);
+          const maxRows = Math.max(1, ...lines.map(l => [...l].length));
+          contentW = maxCols * (fs * 1.25);
+          contentH = maxRows * (fs + letterSpacing);
+        } else {
+          contentW = Math.max(fs, ...lines.map(measureLineWidth));
+          contentH = Math.max(fs, lines.length * lh);
         }
-        shapeEl = `<polygon points="${pts.join(' ')}" fill="${obj.shapeColor}"/>`;
+
+        const boxPadX = obj.textBox ? 20 : 0;
+        const boxPadY = obj.textBox ? 16 : 0;
+        // Generous safety margin so Japanese glyphs, bold strokes, and outlines never clip
+        const marginX = Math.max(24, strokeW * 2 + fs * 0.45) + boxPadX;
+        const marginY = Math.max(20, strokeW * 2 + fs * 0.35) + boxPadY;
+        const w = Math.ceil(contentW + marginX * 2);
+        const h = Math.ceil(contentH + marginY * 2);
+        const cx = w / 2;
+        const cy = h / 2;
+
+        const textAnchor = textAlign === 'left' ? 'start' : (textAlign === 'right' ? 'end' : 'middle');
+        const anchorX = textAlign === 'left' ? (cx - contentW / 2) : (textAlign === 'right' ? (cx + contentW / 2) : cx);
+
+        const parts = [];
+        if (obj.textBox) {
+          const bx = cx - contentW / 2 - 14;
+          const by = cy - contentH / 2 - 10;
+          const bw = contentW + 28;
+          const bh = contentH + 20;
+          parts.push(`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${escapeXml(obj.textBoxColor || '#202030')}" />`);
+        }
+
+        const strokeAttrs = strokeW > 0
+          ? ` stroke="${escapeXml(obj.textStrokeColor || '#000000')}" stroke-width="${strokeW}" stroke-linejoin="round" paint-order="stroke"`
+          : '';
+        const spacingAttr = letterSpacing !== 0 ? ` letter-spacing="${letterSpacing}px"` : '';
+
+        if (isVertical) {
+          const startX = cx + ((lines.length - 1) * fs * 1.25) / 2;
+          lines.forEach((line, li) => {
+            const chars = [...line];
+            const colX = startX - li * fs * 1.25;
+            const startY = cy - ((chars.length - 1) * (fs + letterSpacing)) / 2;
+            chars.forEach((ch, ci) => {
+              const yy = startY + ci * (fs + letterSpacing);
+              const isPunctRot = /[、。，．ー：；！？]/.test(ch);
+              const tf = isPunctRot ? ` transform="rotate(90 ${colX.toFixed(1)} ${yy.toFixed(1)})"` : '';
+              parts.push(`<text x="${colX.toFixed(1)}" y="${yy.toFixed(1)}" fill="${escapeXml(obj.textColor || '#ffffff')}" font-size="${fs}" font-weight="${fontWeight}" font-family="${escapeXml(fontFamily)}, sans-serif" text-anchor="middle" dominant-baseline="central"${strokeAttrs}${tf}>${escapeXml(ch)}</text>`);
+            });
+          });
+        } else {
+          const startY = cy - ((lines.length - 1) * lh) / 2;
+          const tspans = lines.map((l, idx) => `<tspan x="${anchorX.toFixed(1)}" y="${(startY + idx * lh).toFixed(1)}">${escapeXml(l)}</tspan>`).join('');
+          parts.push(`<text x="${anchorX.toFixed(1)}" y="${cy.toFixed(1)}" fill="${escapeXml(obj.textColor || '#ffffff')}" font-size="${fs}" font-weight="${fontWeight}" font-family="${escapeXml(fontFamily)}, sans-serif" text-anchor="${textAnchor}" dominant-baseline="central"${strokeAttrs}${spacingAttr}>${tspans}</text>`);
+        }
+
+        const inner = parts.join('');
+        const body = obj.flipX ? `<g transform="translate(${w}, 0) scale(-1, 1)">${inner}</g>` : inner;
+        return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`, cx, cy };
       }
-      const bodyShape = obj.flipX ? `<g transform="translate(${dim}, 0) scale(-1, 1)">${shapeEl}</g>` : shapeEl;
-      return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${dim}" height="${dim}" viewBox="0 0 ${dim} ${dim}">${bodyShape}</svg>`, cx: c, cy: c };
+
+      if (obj.type === 'shape') {
+        const sz = Math.max(10, Number(obj.shapeSize) || 100);
+        const sw = Math.max(10, Number(obj.shapeWidth) || sz);
+        const sh = Math.max(10, Number(obj.shapeHeight) || sz);
+        const stype = obj.shapeType || 'rect';
+        const strokeW = Math.max(0, Number(obj.strokeWidth) || 0);
+        const pad = Math.max(16, strokeW * 2 + 8);
+        const fill = escapeXml(obj.shapeColor || '#ff6b6b');
+        const stroke = escapeXml(obj.strokeColor || 'none');
+        const strokeAttr = strokeW > 0 ? ` stroke="${stroke}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round"` : '';
+
+        let w = sz + pad * 2, h = sz + pad * 2;
+        if (['roundRect', 'ellipse', 'diamond', 'line', 'wave', 'dots'].includes(stype)) {
+          w = sw + pad * 2;
+          h = (stype === 'wave' ? Math.max(sh, (Number(obj.waveAmp) || 14) * 2 + 16) : sh) + pad * 2;
+        } else if (stype === 'flash') {
+          w = 480; h = 360;
+        }
+        const c = w / 2, cy = h / 2;
+        let shapeEl = '';
+        if (stype === 'rect') {
+          shapeEl = `<rect x="${(c - sz / 2).toFixed(1)}" y="${(cy - sz / 2).toFixed(1)}" width="${sz}" height="${sz}" fill="${fill}"${strokeAttr}/>`;
+        } else if (stype === 'roundRect') {
+          const r = Math.min(Number(obj.cornerRadius) || 18, sw / 2, sh / 2);
+          shapeEl = `<rect x="${(c - sw / 2).toFixed(1)}" y="${(cy - sh / 2).toFixed(1)}" width="${sw}" height="${sh}" rx="${r}" ry="${r}" fill="${fill}"${strokeAttr}/>`;
+        } else if (stype === 'circle') {
+          shapeEl = `<circle cx="${c.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(sz / 2).toFixed(1)}" fill="${fill}"${strokeAttr}/>`;
+        } else if (stype === 'ellipse') {
+          shapeEl = `<ellipse cx="${c.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${(sw / 2).toFixed(1)}" ry="${(sh / 2).toFixed(1)}" fill="${fill}"${strokeAttr}/>`;
+        } else if (stype === 'diamond') {
+          shapeEl = `<polygon points="${c.toFixed(1)},${(cy - sh / 2).toFixed(1)} ${(c + sw / 2).toFixed(1)},${cy.toFixed(1)} ${c.toFixed(1)},${(cy + sh / 2).toFixed(1)} ${(c - sw / 2).toFixed(1)},${cy.toFixed(1)}" fill="${fill}"${strokeAttr}/>`;
+        } else if (stype === 'line') {
+          const lw = Math.max(2, strokeW || 3);
+          shapeEl = `<line x1="${(c - sw / 2).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(c + sw / 2).toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${escapeXml(obj.strokeColor || obj.shapeColor || '#ffffff')}" stroke-width="${lw}" stroke-linecap="round"/>`;
+        } else if (stype === 'wave') {
+          const amp = Number(obj.waveAmp) || 14, freq = Math.max(1, Number(obj.waveFreq) || 3);
+          const pts = [];
+          for (let i = 0; i <= 120; i++) {
+            const x = c - sw / 2 + (sw * i) / 120;
+            const y = cy + Math.sin((i / 120) * Math.PI * 2 * freq) * amp;
+            pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+          }
+          const lw = Math.max(2, strokeW || 3);
+          shapeEl = `<polyline points="${pts.join(' ')}" fill="none" stroke="${escapeXml(obj.strokeColor || obj.shapeColor || '#ffffff')}" stroke-width="${lw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        } else if (stype === 'dots') {
+          const cols = Math.max(1, Math.min(30, Number(obj.dotCols) || 8));
+          const rows = Math.max(1, Math.min(30, Number(obj.dotRows) || 6));
+          const r = Math.max(1, Number(obj.dotSize) || 3);
+          const circles = [];
+          for (let yy = 0; yy < rows; yy++) {
+            for (let xx = 0; xx < cols; xx++) {
+              const x = c - sw / 2 + (xx * sw) / Math.max(1, cols - 1);
+              const y = cy - sh / 2 + (yy * sh) / Math.max(1, rows - 1);
+              circles.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${fill}"/>`);
+            }
+          }
+          shapeEl = circles.join('');
+        } else if (stype === 'flash') {
+          shapeEl = `<rect x="0" y="0" width="480" height="360" fill="${fill}"/>`;
+        } else {
+          const spikes = stype === 'sparkle' ? 4 : 5;
+          const innerR = stype === 'sparkle' ? sz * 0.08 : sz / 4.2;
+          const pts = []; let rot = Math.PI / 2 * 3; const step = Math.PI / spikes;
+          for (let i = 0; i < spikes; i++) {
+            pts.push(`${(c + Math.cos(rot) * (sz / 2)).toFixed(1)},${(cy + Math.sin(rot) * (sz / 2)).toFixed(1)}`); rot += step;
+            pts.push(`${(c + Math.cos(rot) * innerR).toFixed(1)},${(cy + Math.sin(rot) * innerR).toFixed(1)}`); rot += step;
+          }
+          shapeEl = `<polygon points="${pts.join(' ')}" fill="${fill}"${strokeAttr}/>`;
+        }
+        const bodyShape = obj.flipX ? `<g transform="translate(${w}, 0) scale(-1, 1)">${shapeEl}</g>` : shapeEl;
+        return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${bodyShape}</svg>`, cx: c, cy };
+      }
+
+      // Fallback for non-image/non-text/non-shape (e.g. visualizer)
+      return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4" viewBox="0 0 4 4"></svg>`, cx: 2, cy: 2 };
+    }
+
+    // Wrap raster images (PNG/JPG/WebP) in a fitted SVG costume or normalize bitmap size so Scratch
+    // matches the editor preview size exactly (prevents giant/tiny image bugs in Scratch 3.0).
+    async function normalizeRasterForSb3(dataUrl, mime, targetW, targetH, flipX = false) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const w = Math.max(1, Math.round(targetW || img.naturalWidth || 100));
+          const h = Math.max(1, Math.round(targetH || img.naturalHeight || 100));
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const cx = c.getContext('2d');
+          if (flipX) {
+            cx.translate(w, 0);
+            cx.scale(-1, 1);
+          }
+          cx.drawImage(img, 0, 0, w, h);
+          const isJpeg = (mime || '').toLowerCase().includes('jpeg') || (mime || '').toLowerCase().includes('jpg');
+          const outMime = isJpeg ? 'image/jpeg' : 'image/png';
+          resolve({
+            dataUrl: c.toDataURL(outMime, isJpeg ? 0.92 : undefined),
+            ext: isJpeg ? 'jpg' : 'png',
+            w, h
+          });
+        };
+        img.onerror = reject;
+        img.src = dataUrl;
+      });
+    }
+
+    async function exportFramebufferSb3() {
+      const savedFrame = state.currentFrame;
+      const savedGrid = state.showGrid;
+      const total = Math.max(1, Math.min(3600, Math.floor(state.totalFrames || 1)));
+      const includeGrid = document.getElementById('chkExportGrid').checked;
+      const zip = new JSZip();
+      const encoder = new TextEncoder();
+      const costumes = [];
+      const seenAssets = new Map();
+      const safeName = (state.projectName || 'pv_project').replace(/[\\\\/:*?"<>|]/g, '_');
+      try {
+        isFramebufferExporting = true;
+        state.showGrid = includeGrid;
+        showToast(`フレームバッファを書き出し中… 0 / ${total}`);
+        for (let f = 0; f < total; f++) {
+          state.currentFrame = f;
+          renderStage();
+          const dataUrl = framebufferCanvas.toDataURL('image/png');
+          const bytes = dataUrlToUint8(dataUrl);
+          const md5 = md5Bytes(bytes);
+          let assetId = seenAssets.get(md5);
+          if (!assetId) {
+            assetId = md5;
+            seenAssets.set(md5, assetId);
+            zip.file(`${md5}.png`, bytes);
+          }
+          costumes.push({
+            assetId, name: `frame_${String(f + 1).padStart(4, '0')}`,
+            md5ext: `${assetId}.png`, dataFormat: 'png', bitmapResolution: 1,
+            rotationCenterX: 240, rotationCenterY: 180
+          });
+          if ((f + 1) % 20 === 0) {
+            showToast(`フレームバッファを書き出し中… ${f + 1} / ${total}`);
+            await new Promise(resolve => setTimeout(resolve, 0));
+          }
+        }
+
+        const blocks = {
+          fb_flag: { opcode:'event_whenflagclicked', next:'fb_reset', parent:null, inputs:{}, fields:{}, shadow:false, topLevel:true, x:40, y:40 },
+          fb_reset: { opcode:'sensing_resettimer', next:'fb_switch_first', parent:'fb_flag', inputs:{}, fields:{}, shadow:false, topLevel:false },
+          fb_switch_first: { opcode:'looks_switchbackdropto', next:'fb_repeat', parent:'fb_reset',
+            inputs:{ BACKDROP:[1,'fb_backdrop_first'] }, fields:{}, shadow:false, topLevel:false },
+          fb_backdrop_first: { opcode:'looks_backdrops', next:null, parent:'fb_switch_first', inputs:{},
+            fields:{ BACKDROP:[costumes[0].name,null] }, shadow:true, topLevel:false },
+          fb_repeat: { opcode:'control_repeat', next:null, parent:'fb_switch_first',
+            inputs:{ TIMES:[1,[4,String(Math.max(0,total-1))]], SUBSTACK:[2,'fb_wait'] }, fields:{}, shadow:false, topLevel:false },
+          fb_wait: { opcode:'control_wait', next:'fb_next', parent:'fb_repeat',
+            inputs:{ DURATION:[1,[4,String(1/FPS)]] }, fields:{}, shadow:false, topLevel:false },
+          fb_next: { opcode:'looks_nextbackdrop', next:null, parent:'fb_wait', inputs:{}, fields:{}, shadow:false, topLevel:false }
+        };
+        const stageSounds = [];
+        if (state.audio?.bytes) {
+          const sMd5 = md5Bytes(state.audio.bytes), ext = state.audio.ext || 'mp3';
+          zip.file(`${sMd5}.${ext}`, state.audio.bytes);
+          stageSounds.push({
+            assetId:sMd5, name:'bgm', dataFormat:ext, format:'',
+            rate:state.audio.audioBuffer?.sampleRate || 44100,
+            sampleCount:state.audio.audioBuffer?.length || 0, md5ext:`${sMd5}.${ext}`
+          });
+          blocks.fb_reset.next = 'fb_play_audio';
+          blocks.fb_play_audio = { opcode:'sound_play', next:'fb_switch_first', parent:'fb_reset',
+            inputs:{ SOUND_MENU:[1,'fb_sound_menu'] }, fields:{}, shadow:false, topLevel:false };
+          blocks.fb_sound_menu = { opcode:'sound_sounds_menu', next:null, parent:'fb_play_audio',
+            inputs:{}, fields:{ SOUND_MENU:['bgm',null] }, shadow:true, topLevel:false };
+          // Reset timer must occur before playback; the sound block is intentionally chained after reset.
+        }
+        const stage = {
+          isStage:true, name:'Stage', variables:{}, lists:{}, broadcasts:{}, blocks, comments:{},
+          currentCostume:0, costumes, sounds:stageSounds, volume:100, layerOrder:0,
+          tempo:60, videoTransparency:50, videoState:'on', textToSpeechLanguage:null
+        };
+        zip.file('project.json', JSON.stringify({
+          targets:[stage], monitors:[], extensions:[],
+          meta:{ semver:'3.0.0', vm:'0.2.0', agent:'Scratch PV Studio Framebuffer Export' }
+        }));
+        const blob = await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href=url; a.download=`${safeName}.sb3`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1500);
+        showToast(`FB書き出し完了（${total}フレーム / 背景 ${costumes.length}枚 / グリッド${includeGrid?'あり':'なし'}）`);
+      } finally {
+        state.currentFrame = savedFrame;
+        state.showGrid = savedGrid;
+        isFramebufferExporting = false;
+        renderStage();
+      }
     }
 
     async function exportToSb3() {
+      if (document.getElementById('chkExportFramebuffer')?.checked) {
+        try { await exportFramebufferSb3(); }
+        catch (err) { console.error(err); showToast(`FB書き出し失敗: ${err.message || err}`, true); }
+        return;
+      }
       try {
         const zip = new JSZip();
         const encoder = new TextEncoder();
-        const stageSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="${state.stageBgColor}"/></svg>`;
+        const exportGrid = document.getElementById('chkExportGrid').checked;
+        const gridLines = exportGrid
+          ? Array.from({length:13},(_,i)=>`<path d="M ${i*40} 0 V 360" stroke="#ffffff" stroke-opacity=".10" stroke-width="1"/>`).join('')
+            + Array.from({length:13},(_,i)=>`<path d="M 0 ${i*30} H 480" stroke="#ffffff" stroke-opacity=".10" stroke-width="1"/>`).join('')
+            + `<path d="M 240 0 V 360 M 0 180 H 480" stroke="#4f8cff" stroke-opacity=".55" stroke-width="1.5"/>`
+          : '';
+        const stageSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="${state.stageBgColor}"/>${gridLines}</svg>`;
         const stageBytes = encoder.encode(stageSvg);
         const stageMd5 = md5Bytes(stageBytes);
         zip.file(`${stageMd5}.svg`, stageBytes);
@@ -2795,16 +3247,49 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
           const hasFlipped = group.objs.some(o => !!o.flipX);
           if (group.isImageGroup) {
             const sample = group.objs[0];
-            const ext = group.imageMime.includes('jpeg') ? 'jpg' : (group.imageMime.includes('svg') ? 'svg' : 'png');
-            const normBytes = dataUrlToUint8(group.imageDataUrl), normMd5 = md5Bytes(normBytes);
-            zip.file(`${normMd5}.${ext}`, normBytes);
-            costumes.push({ assetId: normMd5, name: 'normal', md5ext: `${normMd5}.${ext}`, dataFormat: ext, bitmapResolution: 1, rotationCenterX: (sample.imgWidth || 100) / 2, rotationCenterY: (sample.imgHeight || 100) / 2 });
-            if (hasFlipped) {
-              const flipDataUrl = await flipImageDataUrl(group.imageDataUrl, group.imageMime);
-              const flipExt = group.imageMime.includes('jpeg') ? 'jpg' : 'png';
-              const flipBytes = dataUrlToUint8(flipDataUrl), flipMd5 = md5Bytes(flipBytes);
-              zip.file(`${flipMd5}.${flipExt}`, flipBytes);
-              costumes.push({ assetId: flipMd5, name: 'flipped', md5ext: `${flipMd5}.${flipExt}`, dataFormat: flipExt, bitmapResolution: 1, rotationCenterX: (sample.imgWidth || 100) / 2, rotationCenterY: (sample.imgHeight || 100) / 2 });
+            const isSvg = getImageExtension(group.imageMime, group.imageDataUrl) === 'svg';
+            const srcW = Math.max(1, Number(sample.imgWidth) || 100);
+            const srcH = Math.max(1, Number(sample.imgHeight) || 100);
+            // Match the exact fitted display size used by getImageDisplaySize() in the preview stage
+            const fit = Math.min(1, 464 / srcW, 344 / srcH);
+            const fitW = Math.max(1, Math.round(srcW * fit));
+            const fitH = Math.max(1, Math.round(srcH * fit));
+
+            if (isSvg) {
+              const normBytes = dataUrlToUint8(group.imageDataUrl), normMd5 = md5Bytes(normBytes);
+              zip.file(`${normMd5}.svg`, normBytes);
+              costumes.push({
+                assetId: normMd5, name: 'normal', md5ext: `${normMd5}.svg`, dataFormat: 'svg',
+                rotationCenterX: srcW / 2, rotationCenterY: srcH / 2
+              });
+              if (hasFlipped) {
+                const flipSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${srcW}" height="${srcH}" viewBox="0 0 ${srcW} ${srcH}"><g transform="translate(${srcW},0) scale(-1,1)"><image href="${group.imageDataUrl}" width="${srcW}" height="${srcH}"/></g></svg>`;
+                const flipBytes = encoder.encode(flipSvg), flipMd5 = md5Bytes(flipBytes);
+                zip.file(`${flipMd5}.svg`, flipBytes);
+                costumes.push({
+                  assetId: flipMd5, name: 'flipped', md5ext: `${flipMd5}.svg`, dataFormat: 'svg',
+                  rotationCenterX: srcW / 2, rotationCenterY: srcH / 2
+                });
+              }
+            } else {
+              // Raster images (PNG/JPG/WebP): export at exact preview-fitted dimensions with bitmapResolution: 1
+              // so Scratch renders them at the exact same scale as the editor preview without giant/tiny scaling bugs.
+              const norm = await normalizeRasterForSb3(group.imageDataUrl, group.imageMime, fitW, fitH, false);
+              const normBytes = dataUrlToUint8(norm.dataUrl), normMd5 = md5Bytes(normBytes);
+              zip.file(`${normMd5}.${norm.ext}`, normBytes);
+              costumes.push({
+                assetId: normMd5, name: 'normal', md5ext: `${normMd5}.${norm.ext}`, dataFormat: norm.ext,
+                bitmapResolution: 1, rotationCenterX: norm.w / 2, rotationCenterY: norm.h / 2
+              });
+              if (hasFlipped) {
+                const flipped = await normalizeRasterForSb3(group.imageDataUrl, group.imageMime, fitW, fitH, true);
+                const flipBytes = dataUrlToUint8(flipped.dataUrl), flipMd5 = md5Bytes(flipBytes);
+                zip.file(`${flipMd5}.${flipped.ext}`, flipBytes);
+                costumes.push({
+                  assetId: flipMd5, name: 'flipped', md5ext: `${flipMd5}.${flipped.ext}`, dataFormat: flipped.ext,
+                  bitmapResolution: 1, rotationCenterX: flipped.w / 2, rotationCenterY: flipped.h / 2
+                });
+              }
             }
           } else {
             const obj = group.objs[0];
@@ -2962,7 +3447,7 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
           state: {
             projectName: state.projectName, stageBgColor: state.stageBgColor,
             totalFrames: state.totalFrames, currentFrame: state.currentFrame,
-            pxPerFrame: state.pxPerFrame, showGrid: state.showGrid,
+            pxPerFrame: state.pxPerFrame, showGrid: state.showGrid, exportGrid: document.getElementById('chkExportGrid').checked, exportFramebuffer: document.getElementById('chkExportFramebuffer').checked,
             showBpmGrid: state.showBpmGrid, bpm: state.bpm,
             bpmOffsetFrames: state.bpmOffsetFrames, bpmSnap: state.bpmSnap,
             camera: state.camera, postFx: state.postFx, selectedId: state.selectedId, objects: []
@@ -3088,6 +3573,8 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
         state.currentFrame = Math.max(0, Math.min(state.totalFrames, Number(saved.currentFrame) || 0));
         state.pxPerFrame = Math.max(2, Math.min(20, Number(saved.pxPerFrame) || 6));
         state.showGrid = saved.showGrid !== false;
+        state.exportGrid = !!saved.exportGrid;
+        state.exportFramebuffer = saved.exportFramebuffer !== false;
         state.showBpmGrid = saved.showBpmGrid !== false;
         state.bpm = Number(saved.bpm) > 0 ? Number(saved.bpm) : 120;
         state.bpmOffsetFrames = Number(saved.bpmOffsetFrames) || 0;
@@ -3106,6 +3593,8 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
         document.getElementById('totalFramesInput').value = state.totalFrames;
         document.getElementById('stageBgColorInput').value = state.stageBgColor;
         document.getElementById('chkGrid').checked = state.showGrid;
+        document.getElementById('chkExportGrid').checked = state.exportGrid;
+        document.getElementById('chkExportFramebuffer').checked = state.exportFramebuffer;
         document.getElementById('chkBpmGrid').checked = state.showBpmGrid;
         document.getElementById('bpmInput').value = state.bpm;
         document.getElementById('bpmOffsetInput').value = state.bpmOffsetFrames;
@@ -3202,6 +3691,11 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
       await exportToSb3();
     });
 
+    // Startup screen: keep initialization deterministic, then reveal the workspace on user action.
+    document.getElementById('btnStartupEnter').addEventListener('click', () => {
+      document.getElementById('startupScreen').classList.add('leaving');
+    });
+
     // Initialize
     populateEasingSelect();
     syncCameraInputs();
@@ -3217,4 +3711,4 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
 
 
 
-<!-- Hi! -->
+<!-- Hi! This is easter egg -->
