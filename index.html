@@ -170,6 +170,9 @@
       <button id="btnSaveSmo3" class="btn bg-[#4f8cff] text-white font-bold px-2.5 py-1.5 rounded text-xs shadow" title="編集データを.smo3形式で保存">.smo3保存</button>
       <button id="btnLoadSmo3" class="btn bg-[#353545] border border-[#55556a] text-white px-2.5 py-1.5 rounded text-xs" title=".smo3プロジェクトを開く">開く</button>
       <input id="smo3FileInput" type="file" accept=".smo3,application/zip" class="hidden" />
+      <button id="btnOpenOptimizer" class="btn bg-[#ffd166]/20 border border-[#ffd166]/60 text-[#ffd166] font-bold px-2.5 py-1.5 rounded text-xs" title="書き出し前に重複整理・画像リサイズ・データ軽量化を実行">
+        ⚡ 軽量化
+      </button>
       <button id="btnExportSb3" class="btn bg-[#2ecc71] text-[#0d2b18] font-bold px-3 py-1.5 rounded text-xs flex items-center gap-1 shadow-lg">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
@@ -192,20 +195,20 @@
             テキストを追加
           </button>
           <div class="grid grid-cols-3 gap-1">
-            <button data-shape="rect" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[11px] flex flex-col items-center gap-0.5">
-              <span>■</span><span>四角</span>
-            </button>
-            <button data-shape="circle" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[11px] flex flex-col items-center gap-0.5">
-              <span>●</span><span>円</span>
-            </button>
-            <button data-shape="star" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[11px] flex flex-col items-center gap-0.5">
-              <span>★</span><span>星</span>
-            </button>
+            <button data-shape="rect" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[10px] flex flex-col items-center gap-0.5"><span>■</span><span>四角</span></button>
+            <button data-shape="roundRect" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[10px] flex flex-col items-center gap-0.5"><span>▢</span><span>角丸</span></button>
+            <button data-shape="circle" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[10px] flex flex-col items-center gap-0.5"><span>●</span><span>円</span></button>
+            <button data-shape="diamond" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[10px] flex flex-col items-center gap-0.5"><span>◆</span><span>ひし形</span></button>
+            <button data-shape="star" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[10px] flex flex-col items-center gap-0.5"><span>★</span><span>星</span></button>
+            <button data-shape="sparkle" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[10px] flex flex-col items-center gap-0.5"><span>✦</span><span>閃光</span></button>
+            <button data-shape="line" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[10px] flex flex-col items-center gap-0.5"><span>━</span><span>直線</span></button>
+            <button data-shape="wave" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[10px] flex flex-col items-center gap-0.5"><span>〜</span><span>波線</span></button>
+            <button data-shape="dots" class="btnAddShape btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-1 rounded text-[10px] flex flex-col items-center gap-0.5"><span>⁘</span><span>ドット</span></button>
           </div>
           <label class="btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-2.5 rounded text-xs flex items-center gap-2 cursor-pointer">
             <span class="w-5 h-5 rounded bg-[#ff6b6b]/20 text-[#ff6b6b] flex items-center justify-center">🖼</span>
             画像を読み込む
-            <input id="imageFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" />
+            <input id="imageFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,.gif" class="hidden" />
           </label>
           <label class="btn bg-[#353545] hover:bg-[#414155] border border-[#4a4a5e] text-white py-1.5 px-2.5 rounded text-xs flex items-center gap-2 cursor-pointer" title="RPPtoEXO-v2.10.2 等の .exo を読み込みます（左右反転対応）">
             <span class="w-5 h-5 rounded bg-[#ffd166]/20 text-[#ffd166] flex items-center justify-center font-bold">⇄</span>
@@ -267,7 +270,7 @@
       <div class="flex border-b border-[#3a3a45] bg-[#23232b] shrink-0">
         <button class="tab-btn active" data-tab="object">基本 / 中間点</button>
         <button class="tab-btn" data-tab="effects">効果 / Scratch</button>
-        <button class="tab-btn" data-tab="camera">🎥 カメラ制御</button>
+        <button class="tab-btn" data-tab="camera">🎥 カメラ</button><button class="tab-btn" data-tab="studio">✨ Studio+</button>
       </div>
 
       <!-- TAB 1: OBJECT & KEYFRAMES -->
@@ -436,6 +439,86 @@
             <div id="pluginEffectsContainer" class="space-y-2"></div>
           </div>
         </div>
+      </div>
+
+      <!-- TAB 4: ADVANCED STUDIO -->
+      <div id="tab-studio" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs hidden">
+        <section class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2">
+          <div class="font-bold text-[#ffd166]">文字・タイポグラフィ</div>
+          <label class="block text-[10px] text-[#aaa]">ローカルフォント (.ttf / .otf / .woff2)</label>
+          <input id="localFontInput" type="file" accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2" class="block w-full text-[10px]" />
+          <div id="loadedFonts" class="text-[10px] text-[#8fd3ff]">追加フォントなし</div><label>使用フォント<select id="studioFontFamily" class="input-dark w-full"><option value="Noto Sans JP">Noto Sans JP</option></select></label>
+          <div class="grid grid-cols-2 gap-2">
+            <label>文字方向<select id="studioTextDirection" class="input-dark w-full"><option value="horizontal">横書き</option><option value="vertical">縦書き</option></select></label>
+            <label>文字アニメ<select id="studioTextAnim" class="input-dark w-full"><option value="none">なし</option><option value="typewriter">タイプライター</option><option value="scatter">ランダムばらし</option><option value="wave">波打ち</option><option value="pop">ポップ登場</option><option value="slot">スロット風</option></select></label>
+            <label>文字間隔<input id="studioLetterSpacing" type="number" min="-10" max="80" value="0" class="input-dark w-full" /></label>
+            <label>行間倍率<input id="studioLineHeight" type="number" min="0.5" max="3" step="0.1" value="1.15" class="input-dark w-full" /></label>
+            <label>整列<select id="studioTextAlign" class="input-dark w-full"><option value="center">中央</option><option value="left">左</option><option value="right">右</option></select></label>
+            <label>文字枠<input id="studioTextBox" type="checkbox" class="accent-[#4f8cff]" /></label>
+            <label>枠色<input id="studioTextBoxColor" type="color" value="#202030" class="w-full h-6" /></label>
+            <label>文字縁色<input id="studioTextStroke" type="color" value="#000000" class="w-full h-6" /></label>
+            <label>縁幅<input id="studioTextStrokeWidth" type="number" min="0" max="20" value="0" class="input-dark w-full" /></label>
+          </div>
+          <button id="applyStudioText" class="btn bg-[#4f8cff] px-2 py-1 rounded w-full">選択テキストに適用</button>
+        </section>
+        <section class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2">
+          <div class="font-bold text-[#ffd166]">図形パラメータ</div>
+          <div class="grid grid-cols-2 gap-2">
+            <label>塗り色<input id="studioShapeFill" type="color" value="#ff6b6b" class="w-full h-6" /></label>
+            <label>線色<input id="studioShapeStroke" type="color" value="#ffffff" class="w-full h-6" /></label>
+            <label>線幅<input id="studioShapeStrokeWidth" type="number" min="0" max="30" value="0" class="input-dark w-full" /></label>
+            <label>角丸<input id="studioCornerRadius" type="number" min="0" max="200" value="18" class="input-dark w-full" /></label>
+            <label>波の振幅<input id="studioWaveAmp" type="number" min="0" max="150" value="14" class="input-dark w-full" /></label>
+            <label>波の周波数<input id="studioWaveFreq" type="number" min="1" max="30" value="3" class="input-dark w-full" /></label>
+            <label>ドット列<input id="studioDotCols" type="number" min="1" max="30" value="8" class="input-dark w-full" /></label>
+            <label>ドット行<input id="studioDotRows" type="number" min="1" max="30" value="6" class="input-dark w-full" /></label>
+            <label>ドット径<input id="studioDotSize" type="number" min="1" max="30" value="3" class="input-dark w-full" /></label>
+          </div>
+          <button id="applyStudioShape" class="btn bg-[#4f8cff] px-2 py-1 rounded w-full">選択図形に適用</button>
+        </section>
+        <section class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2">
+          <div class="font-bold text-[#ffd166]">合成・マスク・タイル</div>
+          <div class="grid grid-cols-2 gap-2">
+            <label>描画モード<select id="studioBlend" class="input-dark w-full"><option value="source-over">通常</option><option value="lighter">加算</option><option value="screen">スクリーン</option><option value="multiply">乗算</option><option value="overlay">オーバーレイ</option><option value="difference">差の絶対値</option><option value="darken">比較(暗)</option><option value="lighten">比較(明)</option><option value="color-dodge">覆い焼き</option></select></label>
+            <label>マスク<select id="studioMask" class="input-dark w-full"><option value="none">なし</option><option value="slitH">横スリット</option><option value="slitV">縦スリット</option><option value="circle">円</option><option value="ellipse">楕円</option><option value="diamond">ひし形</option><option value="roundRect">角丸四角</option></select></label>
+            <label>マスク反転<input id="studioMaskInvert" type="checkbox" class="accent-[#4f8cff]" /></label>
+            <label>タイル列<input id="studioTileX" type="number" min="1" max="8" value="1" class="input-dark w-full" /></label>
+            <label>タイル行<input id="studioTileY" type="number" min="1" max="8" value="1" class="input-dark w-full" /></label>
+            <label>上下反転<input id="studioFlipY" type="checkbox" class="accent-[#4f8cff]" /></label>
+          </div>
+          <button id="applyStudioComposite" class="btn bg-[#4f8cff] px-2 py-1 rounded w-full">選択アイテムに適用</button>
+        </section>
+        <section class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2">
+          <div class="font-bold text-[#bb86fc]">全体ポストFX</div>
+          <div class="grid grid-cols-2 gap-2">
+            <label>RGBズレ(px)<input id="postRgb" type="number" min="0" max="20" value="0" class="input-dark w-full" /></label><label>魚眼/樽型<input id="postFisheye" type="number" min="-100" max="100" value="0" class="input-dark w-full" /></label>
+            <label>グロー強度<input id="postGlow" type="number" min="0" max="10" step="0.5" value="0" class="input-dark w-full" /></label>
+            <label>2値化しきい値<input id="postThreshold" type="number" min="0" max="255" value="0" class="input-dark w-full" /></label>
+            <label>粒子ノイズ<input id="postGrain" type="number" min="0" max="100" value="0" class="input-dark w-full" /></label>
+            <label>走査線<input id="postScanline" type="number" min="0" max="100" value="0" class="input-dark w-full" /></label>
+            <label>デュオトーン暗色<input id="postDuoDark" type="color" value="#101020" class="w-full h-6" /></label>
+            <label>デュオトーン明色<input id="postDuoLight" type="color" value="#ffd166" class="w-full h-6" /></label>
+          </div>
+          <label class="flex gap-2 items-center"><input id="postDuo" type="checkbox" class="accent-[#4f8cff]" />デュオトーン有効</label>
+          <button id="applyPostFx" class="btn bg-[#9b59b6] px-2 py-1 rounded w-full">全体FXを更新</button>
+        </section>
+        <section class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2">
+          <div class="font-bold text-[#8fd3ff]">音声波形ビジュアライザー</div>
+          <div class="text-[10px] text-[#999]">読み込み済み音声のPCMをフレーム位置から解析。音声アイテム選択は現在のBGM素材に対応。</div>
+          <div class="grid grid-cols-2 gap-2">
+            <label>スタイル<select id="vizStyle" class="input-dark w-full"><option value="scope">オシロスコープ</option><option value="bars">対称バー</option><option value="mirror">上下ミラー</option></select></label>
+            <label>色<input id="vizColor" type="color" value="#55ddff" class="w-full h-6" /></label>
+            <label>線幅<input id="vizLine" type="number" min="1" max="12" value="2" class="input-dark w-full" /></label>
+            <label>感度<input id="vizSensitivity" type="number" min="0.1" max="8" step="0.1" value="2" class="input-dark w-full" /></label>
+          </div>
+          <button id="addVisualizer" class="btn bg-[#287b9f] px-2 py-1 rounded w-full">ビジュアライザーを追加</button>
+        </section>
+        <section class="bg-[#222229] p-2 rounded border border-[#3a3a45] space-y-2">
+          <div class="font-bold text-[#2ecc71]">独自機能：ビート・モーションリンク</div>
+          <div class="text-[10px] text-[#999]">音量エンベロープに合わせて、選択アイテムの拡大率を自動変調します。</div>
+          <label>反応量<input id="beatAmount" type="number" min="0" max="100" value="18" class="input-dark w-full" /></label>
+          <button id="applyBeatLink" class="btn bg-[#237d4b] px-2 py-1 rounded w-full">選択アイテムに音ハメ設定</button>
+        </section>
       </div>
 
       <!-- TAB 3: CAMERA CONTROL -->
@@ -628,6 +711,47 @@
     </div>
   </div>
 
+  <!-- SB3 LIGHTWEIGHT / OPTIMIZER MODAL -->
+  <div id="optimizerModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
+    <div class="panel rounded-lg w-full max-w-md p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-[#3a3a45] pb-2">
+        <div class="text-sm font-bold text-[#ffd166]">⚡ ワンボタン .sb3 軽量化</div>
+        <button id="btnCloseOptimizerModal" class="text-[#9898a8] hover:text-white text-sm px-1">✕</button>
+      </div>
+      <div class="text-[11px] text-[#9898a8] leading-relaxed">
+        重複画像の整理・最大解像度リサイズ・不要キーフレーム削除を一括で行い、Scratchプロジェクトの容量を削減します。
+      </div>
+      <div class="space-y-2 text-xs">
+        <label class="flex items-center gap-2 bg-[#17171c] p-2 rounded border border-[#3a3a45] cursor-pointer">
+          <input type="radio" name="optMode" value="quality" checked class="accent-[#2ecc71]" />
+          <div>
+            <div class="font-bold text-white">画質優先（可逆・推奨）</div>
+            <div class="text-[10px] text-[#888]">重複アセット整理・不要データ削除のみ。解像度は維持。</div>
+          </div>
+        </label>
+        <label class="flex items-center gap-2 bg-[#17171c] p-2 rounded border border-[#3a3a45] cursor-pointer">
+          <input type="radio" name="optMode" value="balanced" class="accent-[#ffd166]" />
+          <div>
+            <div class="font-bold text-white">バランス</div>
+            <div class="text-[10px] text-[#888]">画像を最大 360px に収めて軽量化＋重複整理。</div>
+          </div>
+        </label>
+        <label class="flex items-center gap-2 bg-[#17171c] p-2 rounded border border-[#3a3a45] cursor-pointer">
+          <input type="radio" name="optMode" value="size" class="accent-[#ff6b6b]" />
+          <div>
+            <div class="font-bold text-white">容量優先</div>
+            <div class="text-[10px] text-[#888]">画像を最大 220px / JPEG圧縮相当で大幅削減。</div>
+          </div>
+        </label>
+      </div>
+      <div id="optResultBox" class="hidden bg-[#17171c] border border-[#2ecc71]/40 rounded p-2 text-[11px] text-[#2ecc71] font-mono"></div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-[#3a3a45]">
+        <button id="btnRunOptimizer" class="btn bg-[#ffd166] text-[#17171c] font-bold px-4 py-1.5 rounded text-xs">最適化を実行</button>
+        <button id="btnOptAndExport" class="btn bg-[#2ecc71] text-[#0d2b18] font-bold px-4 py-1.5 rounded text-xs">最適化して.sb3書き出し</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="fixed bottom-6 right-6 bg-[#2ecc71] text-[#0b2615] font-bold text-xs px-4 py-2.5 rounded shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
     完了しました
@@ -679,6 +803,19 @@
         if (typeof renderStage === 'function') renderStage();
       },
       getState() { return state; },
+      unregisterEasing(id) {
+        const s = String(id);
+        pluginRegistry.easings.delete(s);
+        const idx = EASING_LIST.findIndex(e => e.id === s);
+        if (idx >= 24) EASING_LIST.splice(idx, 1);
+        populateEasingSelect();
+      },
+      registerPreset(def) {
+        if (!def || !def.id || typeof def.apply !== 'function') return;
+        if (!pluginRegistry.presets) pluginRegistry.presets = new Map();
+        pluginRegistry.presets.set(String(def.id), def);
+        return def;
+      },
       showToast(msg, isError = false) { showToast(msg, isError); }
     };
     window.PVStudio = PVStudio;
@@ -752,7 +889,8 @@
         bounce: { on: false, height: 30, count: 2 },
         blink:  { on: false, period: 10, offRatio: 50 },
         pulse:  { on: false, amp: 20, period: 15 },
-        fade:   { on: false, inFrames: 10, outFrames: 10 }
+        fade:   { on: false, inFrames: 10, outFrames: 10 },
+        zoomPunch: { on: false, amp: 35, decay: 12 }
       };
     }
 
@@ -791,10 +929,14 @@
       bpmSnap: false,
       camera: createDefaultCamera(),
       audio: null,
-      objects: []
+      objects: [],
+      postFx: { rgb: 0, fisheye: 0, glow: 0, threshold: 0, grain: 0, scanline: 0, duo: false, duoDark: '#101020', duoLight: '#ffd166' }
     };
 
     const imageCache = new Map();
+    const loadedLocalFonts = new Map();
+    // GIF frame images are stored separately; each frame has its original delay in ms.
+    const gifFrameCache = new Map();
     let nextIdCounter = 1;
 
     function ensureEffects(obj) {
@@ -1002,6 +1144,14 @@
         st.ghost = (1 - opacity) * 100;
       }
 
+      if (fx.zoomPunch && fx.zoomPunch.on && fx.zoomPunch.amp > 0) {
+        const dec = Math.max(1, fx.zoomPunch.decay || 12);
+        if (localF < dec) {
+          const p = 1 - localF / dec;
+          st.scale += p * p * fx.zoomPunch.amp;
+        }
+      }
+
       // Scratch Looks Effects
       const sfx = ensureScratchFx(obj);
       st.color      = sfx.color.on      ? lerp(sfx.color.start, sfx.color.end)           : 0;
@@ -1029,6 +1179,7 @@
       }
 
       st.visible = true;
+      if(obj.beatLink && state.audio?.audioBuffer){const b=state.audio.audioBuffer,ch=b.getChannelData(0),at=Math.min(ch.length-1,Math.floor(Math.max(0,frame/FPS)*b.sampleRate));let peak=0;for(let j=0;j<256&&at+j<ch.length;j++)peak=Math.max(peak,Math.abs(ch[at+j]));st.scale*=1+peak*(Number(obj.beatLink.amount)||18)/100;}
       st.scale = Math.max(1, st.scale);
       st.ghost = Math.min(100, Math.max(0, st.ghost));
 
@@ -1094,30 +1245,78 @@
         if (st.brightness) filters.push(`brightness(${Math.max(0, 100 + st.brightness).toFixed(1)}%)`);
         ctx.filter = filters.length ? filters.join(' ') : 'none';
 
+        ctx.globalCompositeOperation = obj.blendMode || 'source-over';
+        const tilesX = Math.max(1, Math.min(8, Number(obj.tileX) || 1));
+        const tilesY = Math.max(1, Math.min(8, Number(obj.tileY) || 1));
+        const drawContent = () => {
         if (obj.type === 'text') {
-          ctx.font = `900 ${obj.fontSize}px 'Noto Sans JP', 'Inter', sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = obj.textColor;
-          const lines = (obj.textContent || '').split('\n');
-          const lh = obj.fontSize * 1.15;
-          const startY = -((lines.length - 1) * lh) / 2;
-          lines.forEach((line, idx) => ctx.fillText(line, 0, startY + idx * lh));
+          const fontFamily = obj.fontFamily || 'Noto Sans JP';
+          ctx.font = `${obj.fontWeight || 900} ${obj.fontSize || 40}px "${fontFamily}", sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          const content = String(obj.textContent || '');
+          const chars = [...content]; const localF = Math.max(0, state.currentFrame - obj.startFrame);
+          const anim = obj.textAnimation || 'none';
+          const spacing = Number(obj.letterSpacing) || 0; const lh = (obj.fontSize || 40) * (Number(obj.lineHeight) || 1.15);
+          const lines = content.split('\n'); const totalChars = chars.length; const maxLineW=Math.max(0,...lines.map(line=>[...line].reduce((sum,ch)=>sum+ctx.measureText(ch).width+spacing,0)-spacing));
+          if (obj.textBox) { const maxW = Math.max(100, ...lines.map(l => ctx.measureText(l).width + Math.max(0,l.length-1)*spacing)); const boxH=lines.length*lh+24; ctx.fillStyle=obj.textBoxColor||'#202030'; ctx.fillRect(-maxW/2-14,-boxH/2,maxW+28,boxH); }
+          let globalIndex=0;
+          lines.forEach((line, lineIndex) => {
+            const lineChars=[...line]; const widths=lineChars.map(ch=>ctx.measureText(ch).width+spacing); const lineW=widths.reduce((a,b)=>a+b,0)-spacing;
+            let x0 = obj.textAlign==='left' ? -maxLineW/2 : (obj.textAlign==='right' ? maxLineW/2-lineW : -lineW/2);
+            const y0=(lineIndex-(lines.length-1)/2)*lh;
+            if (obj.textDirection === 'vertical') {
+              lineChars.forEach((ch,ci)=>{ const idx=globalIndex++; if(anim==='typewriter' && idx>localF) return; ctx.save(); let yy=y0+(ci-(lineChars.length-1)/2)*((obj.fontSize||40)+spacing); let xx=0; if(anim==='wave') xx=Math.sin(localF*.35+idx*.55)*10; if(anim==='scatter'){xx=Math.sin(idx*91.7)*22*(1-Math.min(1,localF/18));yy+=Math.cos(idx*37.1)*18*(1-Math.min(1,localF/18));} if(anim==='pop')ctx.globalAlpha*=Math.min(1,(localF-idx*2+1)/6); const rot=/[、。，．ー（）「」『』：；！？]/.test(ch)&&!/[（）「」『』]/.test(ch)?Math.PI/2:0; ctx.translate(xx,yy);ctx.rotate(rot); if(obj.textStrokeWidth>0){ctx.strokeStyle=obj.textStrokeColor||'#000';ctx.lineWidth=obj.textStrokeWidth;ctx.strokeText(ch,0,0);} ctx.fillStyle=obj.textColor||'#fff';ctx.fillText(ch,0,0);ctx.restore(); });
+            } else {
+              let xx=x0; lineChars.forEach((ch,ci)=>{const idx=globalIndex++; if(anim==='typewriter' && idx>localF) return; ctx.save(); let yy=y0; if(anim==='wave') yy+=Math.sin(localF*.35+idx*.55)*10; if(anim==='scatter'){xx+=Math.sin(idx*91.7)*22*(1-Math.min(1,localF/18));yy+=Math.cos(idx*37.1)*18*(1-Math.min(1,localF/18));} if(anim==='pop'){const q=Math.max(.05,Math.min(1,(localF-idx*2+1)/6));ctx.translate(xx+widths[ci]/2,yy);ctx.scale(q,q);xx-=widths[ci]/2;} if(anim==='slot' && /[0-9]/.test(ch)){const q=Math.max(0,Math.min(1,(localF-idx*2)/8));ch=String((Number(ch)+Math.floor((1-q)*7))%10);} if(anim==='pop')ctx.globalAlpha*=Math.min(1,(localF-idx*2+1)/6); if(obj.textStrokeWidth>0){ctx.strokeStyle=obj.textStrokeColor||'#000';ctx.lineWidth=obj.textStrokeWidth;ctx.strokeText(ch,0,0);} ctx.fillStyle=obj.textColor||'#fff';ctx.fillText(ch,0,0);ctx.restore(); xx+=widths[ci]; });
+            }
+          });
         } else if (obj.type === 'shape') {
-          ctx.fillStyle = obj.shapeColor;
-          const sz = obj.shapeSize;
-          if (obj.shapeType === 'rect') ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
-          else if (obj.shapeType === 'circle') { ctx.beginPath(); ctx.arc(0, 0, sz / 2, 0, Math.PI * 2); ctx.fill(); }
-          else if (obj.shapeType === 'star') { drawStar(ctx, 0, 0, 5, sz / 2, sz / 4.2); ctx.fill(); }
+          const sz = obj.shapeSize || 100; const sw = Number(obj.shapeWidth)||sz; const sh=Number(obj.shapeHeight)||sz; const stype=obj.shapeType||'rect';
+          ctx.fillStyle = obj.shapeColor || '#ff6b6b'; ctx.strokeStyle=obj.strokeColor||'transparent'; ctx.lineWidth=Number(obj.strokeWidth)||0;
+          ctx.beginPath();
+          if(stype==='rect')ctx.rect(-sw/2,-sh/2,sw,sh);
+          else if(stype==='roundRect'){const r=Math.min(Number(obj.cornerRadius)||16,sw/2,sh/2);ctx.roundRect(-sw/2,-sh/2,sw,sh,r);}
+          else if(stype==='circle')ctx.arc(0,0,sz/2,0,Math.PI*2); else if(stype==='ellipse')ctx.ellipse(0,0,sw/2,sh/2,0,0,Math.PI*2);
+          else if(stype==='diamond'){ctx.moveTo(0,-sh/2);ctx.lineTo(sw/2,0);ctx.lineTo(0,sh/2);ctx.lineTo(-sw/2,0);ctx.closePath();}
+          else if(stype==='star'||stype==='sparkle')drawStar(ctx,0,0,stype==='sparkle'?4:5,sz/2,stype==='sparkle'?sz*.08:sz/4.2);
+          else if(stype==='line'){ctx.moveTo(-sw/2,0);ctx.lineTo(sw/2,0);}
+          else if(stype==='wave'){const amp=Number(obj.waveAmp)||12,freq=Math.max(1,Number(obj.waveFreq)||3);ctx.moveTo(-sw/2,0);for(let i=0;i<=120;i++){const x=-sw/2+sw*i/120;ctx.lineTo(x,Math.sin(i/120*Math.PI*2*freq)*amp);}}
+          else if(stype==='dots'){const cols=Math.max(1,Math.min(30,Number(obj.dotCols)||8)),rows=Math.max(1,Math.min(30,Number(obj.dotRows)||6));for(let yy=0;yy<rows;yy++)for(let xx=0;xx<cols;xx++){ctx.moveTo(-sw/2+xx*sw/Math.max(1,cols-1)+3,-sh/2+yy*sh/Math.max(1,rows-1));ctx.arc(-sw/2+xx*sw/Math.max(1,cols-1),-sh/2+yy*sh/Math.max(1,rows-1),Math.max(1,Number(obj.dotSize)||3),0,Math.PI*2);}}
+          else if(stype==='flash')ctx.rect(-240,-180,480,360);
+          if(stype==='line'||stype==='wave'||stype==='dots'){if(obj.strokeWidth===0)ctx.lineWidth=2;ctx.stroke();}else{ctx.fill();if((Number(obj.strokeWidth)||0)>0)ctx.stroke();}
+        } else if (obj.type === 'visualizer') {
+          const audio=state.audio?.audioBuffer; const style=obj.vizStyle||'scope'; const color=obj.vizColor||'#55ddff'; const sens=Number(obj.vizSensitivity)||2; const n=256; let data=new Float32Array(n);
+          if(audio){const channel=audio.getChannelData(0);const center=Math.floor(Math.max(0,state.currentFrame/FPS)*audio.sampleRate);for(let i=0;i<n;i++)data[i]=channel[Math.min(channel.length-1,center+i*Math.max(1,Math.floor(audio.sampleRate/FPS/n)))]||0;}
+          ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=Number(obj.vizLine)||2;const width=Number(obj.shapeWidth)||360,height=Number(obj.shapeHeight)||120;
+          if(style==='bars'){for(let i=0;i<48;i++){let v=Math.abs(data[i*5]||0)*sens*height/2;ctx.fillRect(-width/2+i*width/48, -v, Math.max(1,width/60),v*2);}}
+          else{ctx.beginPath();for(let i=0;i<n;i++){const x=-width/2+i/(n-1)*width;const y=(data[i]||0)*sens*height/2*(style==='mirror'?(i%2?1:-1):1);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();if(style==='mirror'){ctx.save();ctx.scale(1,-1);ctx.stroke();ctx.restore();}}
         } else if (obj.type === 'image') {
-          const img = imageCache.get(obj.id);
+          const gifFrames = gifFrameCache.get(obj.id);
+          let img = imageCache.get(obj.id);
+          if (gifFrames && gifFrames.length) {
+            const elapsedMs = Math.max(0, state.currentFrame - (Number(obj.startFrame) || 0)) * 1000 / FPS;
+            const totalMs = gifFrames.reduce((sum, f) => sum + Math.max(10, f.duration || 100), 0);
+            let cursor = totalMs > 0 ? elapsedMs % totalMs : 0;
+            for (const frame of gifFrames) {
+              cursor -= Math.max(10, frame.duration || 100);
+              if (cursor < 0) { img = frame.img; break; }
+            }
+          }
           if (img && img.complete) {
             const iw = obj.imgWidth || img.naturalWidth;
             const ih = obj.imgHeight || img.naturalHeight;
             ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
           }
         }
-
+        };
+        const drawTile = (ix,iy) => { ctx.save(); const dx=(ix-(tilesX-1)/2)*(obj.imgWidth||obj.shapeSize||120)*1.05; const dy=(iy-(tilesY-1)/2)*(obj.imgHeight||obj.shapeSize||100)*1.05; ctx.translate(dx,dy); if(obj.flipY)ctx.scale(1,-1); drawContent(); ctx.restore(); };
+        if(obj.mask && obj.mask!=='none'){
+          ctx.save();ctx.beginPath();const mw=Number(obj.maskWidth)||180,mh=Number(obj.maskHeight)||120;
+          if(obj.mask==='slitH')ctx.rect(-240,-mh/2,480,mh);else if(obj.mask==='slitV')ctx.rect(-mw/2,-180,mw,360);else if(obj.mask==='circle')ctx.arc(0,0,Math.min(mw,mh)/2,0,Math.PI*2);else if(obj.mask==='ellipse')ctx.ellipse(0,0,mw/2,mh/2,0,0,Math.PI*2);else if(obj.mask==='diamond'){ctx.moveTo(0,-mh/2);ctx.lineTo(mw/2,0);ctx.lineTo(0,mh/2);ctx.lineTo(-mw/2,0);ctx.closePath();}else if(obj.mask==='roundRect')ctx.roundRect(-mw/2,-mh/2,mw,mh,Math.min(24,mw/4,mh/4));
+          if(obj.maskInvert){ctx.rect(-240,-180,480,360);ctx.clip('evenodd');}else ctx.clip();
+          for(let ty=0;ty<tilesY;ty++)for(let tx=0;tx<tilesX;tx++)drawTile(tx,ty);ctx.restore();
+        } else { for(let ty=0;ty<tilesY;ty++)for(let tx=0;tx<tilesX;tx++)drawTile(tx,ty); }
+        ctx.globalCompositeOperation = 'source-over';
         ctx.filter = 'none';
         if (obj.id === state.selectedId) {
           ctx.globalAlpha = 1;
@@ -1128,8 +1327,12 @@
         }
         ctx.restore();
       }
+      applyGlobalPostFx(ctx, w, h);
       document.getElementById('cameraActiveBadge').classList.toggle('hidden', !state.camera?.enabled);
     }
+
+    function hexRgb(hex){const n=parseInt(String(hex||'#000000').replace('#',''),16);return [(n>>16)&255,(n>>8)&255,n&255];}
+    function applyGlobalPostFx(c,w,h){const f=state.postFx||{};if(!(f.rgb||f.fisheye||f.threshold||f.grain||f.scanline||f.duo||f.glow))return;try{const im=c.getImageData(0,0,w,h),d=im.data,src=new Uint8ClampedArray(d);const dark=hexRgb(f.duoDark),light=hexRgb(f.duoLight),shift=Math.min(20,Math.max(0,Number(f.rgb)||0)),grain=Math.min(100,Number(f.grain)||0),scan=Math.min(100,Number(f.scanline)||0),thr=Number(f.threshold)||0,fish=(Number(f.fisheye)||0)/100;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;let r=src[i],g=src[i+1],b=src[i+2];if(shift){r=src[(y*w+Math.min(w-1,x+shift))*4];b=src[(y*w+Math.max(0,x-shift))*4+2];}if(fish){const nx=(x-w/2)/(w/2),ny=(y-h/2)/(h/2),rr=nx*nx+ny*ny,k=1+fish*.45*rr,sx=Math.max(0,Math.min(w-1,Math.round(w/2+nx*k*w/2))),sy=Math.max(0,Math.min(h-1,Math.round(h/2+ny*k*h/2))),si=(sy*w+sx)*4;r=src[si];g=src[si+1];b=src[si+2];}if(thr){const v=(r+g+b)/3>=thr?255:0;r=g=b=v;}if(f.duo){const v=(r+g+b)/765; r=dark[0]*(1-v)+light[0]*v;g=dark[1]*(1-v)+light[1]*v;b=dark[2]*(1-v)+light[2]*v;}if(grain){const n=(Math.sin(x*12.9898+y*78.233+state.currentFrame*3.1)*43758.5453%1)*grain*1.8;r+=n;g+=n;b+=n;}if(scan&&y%2===0){const k=1-scan/140;r*=k;g*=k;b*=k;}d[i]=r;d[i+1]=g;d[i+2]=b;}c.putImageData(im,0,0);if(Number(f.glow)>0){const glowCanvas=document.createElement('canvas');glowCanvas.width=w;glowCanvas.height=h;glowCanvas.getContext('2d').drawImage(stageCanvas,0,0);c.save();c.globalCompositeOperation='screen';c.globalAlpha=Math.min(.5,Number(f.glow)*.05);c.filter=`blur(${Math.min(8,Number(f.glow))}px)`;c.drawImage(glowCanvas,0,0);c.restore();}}catch(e){console.warn('PostFX skipped:',e);}}
 
     let isDraggingStage = false;
     let dragStartMouse = { x: 0, y: 0 };
@@ -1300,7 +1503,8 @@
         { key: 'bounce', label: '弾む (Bounce)',  color: '#2ecc71', fields: [{ k: 'height', l: '高さ(px)', min: 0, max: 200, step: 1 }, { k: 'count', l: '回数/周期', min: 0.5, max: 20, step: 0.5 }] },
         { key: 'blink',  label: '点滅 (Blink)',   color: '#ffd166', fields: [{ k: 'period', l: '周期(f)', min: 2, max: 180, step: 1 }, { k: 'offRatio', l: '消灯率(%)', min: 5, max: 95, step: 5 }] },
         { key: 'pulse',  label: '鼓動 (Pulse)',   color: '#bb86fc', fields: [{ k: 'amp', l: '拡大加算(%)', min: 1, max: 200, step: 1 }, { k: 'period', l: '周期(f)', min: 4, max: 180, step: 1 }] },
-        { key: 'fade',   label: 'フェードイン・アウト', color: '#4f8cff', fields: [{ k: 'inFrames', l: 'イン(f)', min: 0, max: 300, step: 1 }, { k: 'outFrames', l: 'アウト(f)', min: 0, max: 300, step: 1 }] }
+        { key: 'fade',   label: 'フェードイン・アウト', color: '#4f8cff', fields: [{ k: 'inFrames', l: 'イン(f)', min: 0, max: 300, step: 1 }, { k: 'outFrames', l: 'アウト(f)', min: 0, max: 300, step: 1 }] },
+        { key: 'zoomPunch', label: 'ズームパンチ (登場衝撃)', color: '#ff9f43', fields: [{ k: 'amp', l: '拡大加算(%)', min: 1, max: 200, step: 1 }, { k: 'decay', l: '戻り(f)', min: 2, max: 60, step: 1 }] }
       ];
       bContainer.innerHTML = '';
       defs.forEach(d => {
@@ -1779,6 +1983,7 @@
         document.getElementById('tab-object').classList.toggle('hidden', t !== 'object');
         document.getElementById('tab-effects').classList.toggle('hidden', t !== 'effects');
         document.getElementById('tab-camera').classList.toggle('hidden', t !== 'camera');
+        document.getElementById('tab-studio').classList.toggle('hidden', t !== 'studio');
       });
     });
 
@@ -2010,7 +2215,7 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
       const sf = state.currentFrame;
       state.objects.push({
         id, name: `テキスト${nextIdCounter}`, type: 'text', layer: 1,
-        textContent: '新しいテキスト', textColor: '#ffffff', fontSize: 40,
+        textContent: '新しいテキスト', textColor: '#ffffff', fontSize: 40, textDirection:'horizontal', textAnimation:'none', letterSpacing:0, lineHeight:1.15, textAlign:'center', textBox:false, textBoxColor:'#202030', textStrokeColor:'#000000', textStrokeWidth:0, fontFamily:'Noto Sans JP',
         startFrame: sf, endFrame: Math.min(state.totalFrames, sf + 60), easing: '0',
         xStart: 0, xEnd: 0, yStart: 0, yEnd: 0, scaleStart: 100, scaleEnd: 100,
         rotStart: 0, rotEnd: 0, ghostStart: 0, ghostEnd: 0,
@@ -2024,12 +2229,12 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
       btn.addEventListener('click', () => {
         pushHistory();
         const shapeType = btn.dataset.shape;
-        const label = shapeType === 'rect' ? '四角' : (shapeType === 'circle' ? '円' : '星');
+        const label = ({rect:'四角',roundRect:'角丸四角',circle:'円',ellipse:'楕円',star:'星',sparkle:'スパークル',diamond:'ひし形',line:'直線',wave:'波線',dots:'ドット',flash:'フラッシュ'})[shapeType] || '図形';
         const id = 'obj_' + (nextIdCounter++);
         const sf = state.currentFrame;
         state.objects.push({
           id, name: `${label}${nextIdCounter}`, type: 'shape', layer: 1,
-          shapeType, shapeColor: '#ff6b6b', shapeSize: 100,
+          shapeType, shapeColor: '#ff6b6b', shapeSize: 100, shapeWidth: shapeType==='flash'?480:180, shapeHeight: shapeType==='flash'?360:100, strokeColor:'#ffffff', strokeWidth:shapeType==='line'||shapeType==='wave'?3:0, cornerRadius:18, waveAmp:14, waveFreq:3, dotCols:8, dotRows:6, dotSize:3,
           startFrame: sf, endFrame: Math.min(state.totalFrames, sf + 60), easing: '0',
           xStart: 0, xEnd: 0, yStart: 0, yEnd: 0, scaleStart: 100, scaleEnd: 100,
           rotStart: 0, rotEnd: 0, ghostStart: 0, ghostEnd: 0,
@@ -2040,27 +2245,70 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
       });
     });
 
-    document.getElementById('imageFileInput').addEventListener('change', (e) => {
+
+    // Studio+ controls: local font loading, text/compositing, post FX and audio visualizer.
+    document.getElementById('localFontInput').addEventListener('change', async e=>{const f=e.target.files?.[0];if(!f)return;try{const family='PVLocal_'+f.name.replace(/[^a-z0-9]/gi,'_');const face=new FontFace(family,`url(${URL.createObjectURL(f)})`);await face.load();document.fonts.add(face);loadedLocalFonts.set(family,f.name);document.getElementById('loadedFonts').textContent=[...loadedLocalFonts].map(([k,v])=>`${v} → ${k}`).join(' / ');const fs=document.getElementById('studioFontFamily');const opt=document.createElement('option');opt.value=family;opt.textContent=f.name;fs.appendChild(opt);fs.value=family;const o=getSelectedObj();if(o?.type==='text'){o.fontFamily=family;renderStage();}showToast(`フォントを読み込みました: ${f.name}`);}catch(err){showToast('フォントを読み込めません: '+err.message,true);}e.target.value='';});
+    document.getElementById('applyStudioText').addEventListener('click',()=>{const o=getSelectedObj();if(!o||o.type!=='text'){showToast('テキストを選択してください',true);return;}pushHistory();Object.assign(o,{fontFamily:document.getElementById('studioFontFamily').value,textDirection:document.getElementById('studioTextDirection').value,textAnimation:document.getElementById('studioTextAnim').value,letterSpacing:Number(document.getElementById('studioLetterSpacing').value)||0,lineHeight:Number(document.getElementById('studioLineHeight').value)||1.15,textAlign:document.getElementById('studioTextAlign').value,textBox:document.getElementById('studioTextBox').checked,textBoxColor:document.getElementById('studioTextBoxColor').value,textStrokeColor:document.getElementById('studioTextStroke').value,textStrokeWidth:Number(document.getElementById('studioTextStrokeWidth').value)||0});renderStage();showToast('タイポグラフィ設定を適用しました');});
+    document.getElementById('applyStudioShape').addEventListener('click',()=>{const o=getSelectedObj();if(!o||o.type!=='shape'){showToast('図形を選択してください',true);return;}pushHistory();Object.assign(o,{shapeColor:document.getElementById('studioShapeFill').value,strokeColor:document.getElementById('studioShapeStroke').value,strokeWidth:Number(document.getElementById('studioShapeStrokeWidth').value)||0,cornerRadius:Number(document.getElementById('studioCornerRadius').value)||0,waveAmp:Number(document.getElementById('studioWaveAmp').value)||14,waveFreq:Number(document.getElementById('studioWaveFreq').value)||3,dotCols:Number(document.getElementById('studioDotCols').value)||8,dotRows:Number(document.getElementById('studioDotRows').value)||6,dotSize:Number(document.getElementById('studioDotSize').value)||3});renderStage();showToast('図形パラメータを適用しました');});
+    document.getElementById('applyStudioComposite').addEventListener('click',()=>{const o=getSelectedObj();if(!o){showToast('アイテムを選択してください',true);return;}pushHistory();Object.assign(o,{blendMode:document.getElementById('studioBlend').value,mask:document.getElementById('studioMask').value,maskInvert:document.getElementById('studioMaskInvert').checked,tileX:Math.max(1,Math.min(8,Number(document.getElementById('studioTileX').value)||1)),tileY:Math.max(1,Math.min(8,Number(document.getElementById('studioTileY').value)||1)),flipY:document.getElementById('studioFlipY').checked});renderStage();showToast('合成設定を適用しました');});
+    document.getElementById('applyPostFx').addEventListener('click',()=>{state.postFx={rgb:Number(document.getElementById('postRgb').value)||0,fisheye:Number(document.getElementById('postFisheye').value)||0,glow:Number(document.getElementById('postGlow').value)||0,threshold:Number(document.getElementById('postThreshold').value)||0,grain:Number(document.getElementById('postGrain').value)||0,scanline:Number(document.getElementById('postScanline').value)||0,duo:document.getElementById('postDuo').checked,duoDark:document.getElementById('postDuoDark').value,duoLight:document.getElementById('postDuoLight').value};renderStage();showToast('全体ポストFXを更新しました');});
+    document.getElementById('addVisualizer').addEventListener('click',()=>{if(!state.audio?.audioBuffer){showToast('先にMP3/WAVを読み込んでください',true);return;}pushHistory();const id='obj_'+(nextIdCounter++),sf=state.currentFrame;state.objects.push({id,name:'Audio Visualizer',type:'visualizer',layer:1,startFrame:sf,endFrame:state.totalFrames,easing:'0',xStart:0,xEnd:0,yStart:-100,yEnd:-100,scaleStart:100,scaleEnd:100,rotStart:0,rotEnd:0,ghostStart:0,ghostEnd:0,shapeWidth:420,shapeHeight:120,vizStyle:document.getElementById('vizStyle').value,vizColor:document.getElementById('vizColor').value,vizLine:Number(document.getElementById('vizLine').value)||2,vizSensitivity:Number(document.getElementById('vizSensitivity').value)||2,keyframes:[],effects:createDefaultEffects(),scratchFx:createDefaultScratchFx(),pluginFx:{}});state.selectedId=id;renderAll();showToast('音声ビジュアライザーを追加しました');});
+    document.getElementById('applyBeatLink').addEventListener('click',()=>{const o=getSelectedObj();if(!o||!state.audio?.audioBuffer){showToast('音声とアイテムを選択してください',true);return;}pushHistory();o.beatLink={amount:Number(document.getElementById('beatAmount').value)||18};renderStage();showToast('ビート・モーションリンクを設定しました');});
+
+    async function decodeGifFile(file) {
+      if (typeof ImageDecoder === 'undefined') {
+        throw new Error('このブラウザはGIFのフレーム解析に対応していません。最新版のChrome / Edgeを使用してください。');
+      }
+      const supported = await ImageDecoder.isTypeSupported('image/gif');
+      if (!supported) throw new Error('このブラウザのGIFデコーダーが利用できません');
+      const decoder = new ImageDecoder({ data: file, type: 'image/gif' });
+      try {
+        await decoder.tracks.ready;
+        const track = decoder.tracks.selectedTrack;
+        const count = Math.min(track ? track.frameCount : 0, 300);
+        if (!count) throw new Error('GIFフレームが見つかりません');
+        const frames = [];
+        let baseWidth = 0, baseHeight = 0;
+        for (let i = 0; i < count; i++) {
+          const decoded = await decoder.decode({ frameIndex: i });
+          const frame = decoded.image;
+          if (!baseWidth) { baseWidth = frame.displayWidth || frame.codedWidth; baseHeight = frame.displayHeight || frame.codedHeight; }
+          const maxDim = 220;
+          const ratio = Math.min(1, maxDim / Math.max(baseWidth, baseHeight));
+          const width = Math.max(1, Math.round(baseWidth * ratio));
+          const height = Math.max(1, Math.round(baseHeight * ratio));
+          const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+          const c = canvas.getContext('2d');
+          c.drawImage(frame, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/png');
+          const img = new Image();
+          await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = dataUrl; });
+          frames.push({ dataUrl, img, duration: Math.max(20, Math.round((frame.duration || 100000) / 1000)) });
+          frame.close();
+        }
+        return { frames, width: frames[0].img.naturalWidth, height: frames[0].img.naturalHeight };
+      } finally {
+        decoder.close();
+      }
+    }
+
+    document.getElementById('imageFileInput').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = reader.result;
-        const img = new Image();
-        img.onload = () => {
+      try {
+        if (/\.gif$/i.test(file.name) || file.type === 'image/gif') {
+          showToast('GIFを解析しています…');
+          const decoded = await decodeGifFile(file);
+          const dataUrl = decoded.frames[0].dataUrl;
           pushHistory();
           const id = 'obj_' + (nextIdCounter++);
-          let iw = img.naturalWidth, ih = img.naturalHeight;
-          const maxDim = 220;
-          if (iw > maxDim || ih > maxDim) {
-            const ratio = Math.min(maxDim / iw, maxDim / ih);
-            iw = Math.round(iw * ratio); ih = Math.round(ih * ratio);
-          }
           const sf = state.currentFrame;
-          imageCache.set(id, img);
+          imageCache.set(id, decoded.frames[0].img);
+          gifFrameCache.set(id, decoded.frames);
           state.objects.push({
-            id, name: file.name.replace(/\.[^/.]+$/, ''), type: 'image', layer: 1,
-            imageDataUrl: dataUrl, imageMime: file.type || 'image/png', imgWidth: iw, imgHeight: ih,
+            id, name: file.name.replace(/\.[^/.]+$/, ''), type: 'image',
+            imageDataUrl: dataUrl, imageMime: 'image/gif', gifFramesData: decoded.frames.map(f => ({ dataUrl: f.dataUrl, duration: f.duration })),
+            imgWidth: decoded.width, imgHeight: decoded.height,
             startFrame: sf, endFrame: Math.min(state.totalFrames, sf + 90), easing: '0',
             xStart: 0, xEnd: 0, yStart: 0, yEnd: 0, scaleStart: 100, scaleEnd: 100,
             rotStart: 0, rotEnd: 0, ghostStart: 0, ghostEnd: 0,
@@ -2068,12 +2316,39 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
           });
           state.selectedId = id;
           renderAll();
-          showToast('画像を読み込みました');
-        };
-        img.src = dataUrl;
-      };
-      reader.readAsDataURL(file);
-      e.target.value = '';
+          showToast(`GIFを読み込みました（${decoded.frames.length}フレーム）`);
+        } else {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = reader.result;
+            const img = new Image();
+            img.onload = () => {
+              pushHistory();
+              const id = 'obj_' + (nextIdCounter++);
+              let iw = img.naturalWidth, ih = img.naturalHeight;
+              const maxDim = 220;
+              if (iw > maxDim || ih > maxDim) { const ratio = Math.min(maxDim / iw, maxDim / ih); iw = Math.round(iw * ratio); ih = Math.round(ih * ratio); }
+              const sf = state.currentFrame;
+              imageCache.set(id, img);
+              state.objects.push({
+                id, name: file.name.replace(/\.[^/.]+$/, ''), type: 'image',
+                imageDataUrl: dataUrl, imageMime: file.type || 'image/png', imgWidth: iw, imgHeight: ih,
+                startFrame: sf, endFrame: Math.min(state.totalFrames, sf + 90), easing: '0',
+                xStart: 0, xEnd: 0, yStart: 0, yEnd: 0, scaleStart: 100, scaleEnd: 100,
+                rotStart: 0, rotEnd: 0, ghostStart: 0, ghostEnd: 0,
+                keyframes: [], effects: createDefaultEffects(), scratchFx: createDefaultScratchFx(), pluginFx: {}
+              });
+              state.selectedId = id; renderAll(); showToast('画像を読み込みました');
+            };
+            img.onerror = () => showToast('画像を読み込めませんでした', true);
+            img.src = dataUrl;
+          };
+          reader.readAsDataURL(file);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast(`GIFの読み込みに失敗: ${err.message || err}`, true);
+      } finally { e.target.value = ''; }
     });
 
     // Inspector Input bindings
@@ -2116,9 +2391,32 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
     // Keyboard Shortcuts
     let copiedObject = null;
     window.addEventListener('keydown', e => {
-      const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
-      if (['input', 'textarea', 'select'].includes(tag)) return;
+      const active = document.activeElement;
+      const tag = (active && active.tagName || '').toLowerCase();
+      if (['input', 'textarea', 'select'].includes(tag) || (active && active.isContentEditable)) return;
       if (e.code === 'Space') { e.preventDefault(); togglePlayback(); return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId) {
+        const idx = state.objects.findIndex(o => o.id === state.selectedId);
+        if (idx >= 0) {
+          e.preventDefault();
+          pushHistory();
+          state.objects.splice(idx, 1);
+          state.selectedId = state.objects.length ? state.objects[state.objects.length - 1].id : null;
+          renderAll();
+          showToast('オブジェクトを削除しました');
+        }
+        return;
+      }
+      // ← / → : move the playhead by exactly one frame.
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (state.isPlaying) togglePlayback();
+        const step = e.key === 'ArrowLeft' ? -1 : 1;
+        state.currentFrame = Math.max(0, Math.min(state.totalFrames, Math.round(state.currentFrame) + step));
+        updatePlayhead();
+        renderStage();
+        return;
+      }
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === 'z') { e.preventDefault(); undo(); }
@@ -2128,6 +2426,13 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
         e.preventDefault();
         copiedObject = JSON.parse(JSON.stringify(obj));
         showToast('オブジェクトをコピーしました');
+      }
+      if (k === 'd') {
+        const obj = getSelectedObj(); if (!obj) return;
+        e.preventDefault();
+        document.getElementById('btnDuplicate').click();
+        showToast('オブジェクトを複製しました');
+        return;
       }
       if (k === 'v' && copiedObject) {
         e.preventDefault();
@@ -2141,6 +2446,8 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
           const source = state.objects.find(o => o.id === copiedObject.id);
           const cached = source && imageCache.get(source.id);
           if (cached) imageCache.set(copy.id, cached);
+          const gifCached = source && gifFrameCache.get(source.id);
+          if (gifCached) gifFrameCache.set(copy.id, gifCached);
         }
         state.objects.push(copy);
         state.selectedId = copy.id;
@@ -2174,6 +2481,7 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
       copy.id = 'obj_' + (nextIdCounter++);
       copy.name = obj.name + ' (複製)';
       if (obj.type === 'image' && imageCache.has(obj.id)) imageCache.set(copy.id, imageCache.get(obj.id));
+      if (obj.type === 'image' && gifFrameCache.has(obj.id)) gifFrameCache.set(copy.id, gifFrameCache.get(obj.id));
       state.objects.push(copy);
       state.selectedId = copy.id;
       renderAll();
@@ -2657,7 +2965,7 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
             pxPerFrame: state.pxPerFrame, showGrid: state.showGrid,
             showBpmGrid: state.showBpmGrid, bpm: state.bpm,
             bpmOffsetFrames: state.bpmOffsetFrames, bpmSnap: state.bpmSnap,
-            camera: state.camera, selectedId: state.selectedId, objects: []
+            camera: state.camera, postFx: state.postFx, selectedId: state.selectedId, objects: []
           },
           plugins: pluginRegistry.scripts.map(s => ({ name: s.name, code: s.code })),
           audio: null
@@ -2665,11 +2973,19 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
         for (const obj of state.objects) {
           const copy = { ...obj };
           if (obj.type === 'image' && obj.imageDataUrl) {
-            const ext = getImageExtension(obj.imageMime, obj.imageDataUrl);
+            const ext = obj.imageMime === 'image/gif' ? 'png' : getImageExtension(obj.imageMime, obj.imageDataUrl);
             const assetPath = `assets/images/${obj.id}.${ext}`;
             zip.file(assetPath, dataUrlToUint8(obj.imageDataUrl));
             copy.imageAsset = assetPath;
             delete copy.imageDataUrl;
+          }
+          if (Array.isArray(obj.gifFramesData) && obj.gifFramesData.length) {
+            copy.gifFrameAssets = obj.gifFramesData.map((frame, index) => {
+              const assetPath = `assets/gifs/${obj.id}_${index}.png`;
+              zip.file(assetPath, dataUrlToUint8(frame.dataUrl));
+              return { asset: assetPath, duration: frame.duration };
+            });
+            delete copy.gifFramesData;
           }
           project.state.objects.push(copy);
         }
@@ -2705,6 +3021,7 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
         if (state.isPlaying) togglePlayback();
         stopAudioPlayback();
         imageCache.clear();
+        gifFrameCache.clear();
 
         if (Array.isArray(project.plugins)) {
           pluginRegistry.scripts = [];
@@ -2729,6 +3046,23 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
               img.src = obj.imageDataUrl;
             });
             imageCache.set(obj.id, img);
+          }
+          if (Array.isArray(obj.gifFrameAssets) && obj.gifFrameAssets.length) {
+            obj.gifFramesData = [];
+            const decodedFrames = [];
+            for (const frameAsset of obj.gifFrameAssets) {
+              const frameEntry = zip.file(frameAsset.asset);
+              if (!frameEntry) throw new Error(`GIFフレーム素材が見つかりません: ${frameAsset.asset}`);
+              const frameBytes = await frameEntry.async('uint8array');
+              const frameUrl = bytesToDataUrl(frameBytes, 'image/png');
+              const frameImg = new Image();
+              await new Promise((resolve, reject) => { frameImg.onload = resolve; frameImg.onerror = reject; frameImg.src = frameUrl; });
+              obj.gifFramesData.push({ dataUrl: frameUrl, duration: frameAsset.duration || 100 });
+              decodedFrames.push({ img: frameImg, duration: frameAsset.duration || 100, dataUrl: frameUrl });
+            }
+            gifFrameCache.set(obj.id, decodedFrames);
+            if (decodedFrames[0]) imageCache.set(obj.id, decodedFrames[0].img);
+            delete obj.gifFrameAssets;
           }
           loadedObjects.push(obj);
         }
@@ -2759,6 +3093,7 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
         state.bpmOffsetFrames = Number(saved.bpmOffsetFrames) || 0;
         state.bpmSnap = !!saved.bpmSnap;
         state.camera = Object.assign(createDefaultCamera(), saved.camera || {});
+        state.postFx = Object.assign({rgb:0,fisheye:0,glow:0,threshold:0,grain:0,scanline:0,duo:false,duoDark:'#101020',duoLight:'#ffd166'}, saved.postFx || {});
         state.objects = loadedObjects;
         state.audio = loadedAudio;
         state.selectedId = loadedObjects.some(o => o.id === saved.selectedId) ? saved.selectedId : null;
@@ -2798,6 +3133,75 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
     });
     document.getElementById('btnExportSb3').addEventListener('click', exportToSb3);
 
+    // --- SB3 Lightweight Optimizer Logic ---
+    async function resizeImageDataUrl(dataUrl, maxDim, useJpeg = false) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const w = img.naturalWidth, h = img.naturalHeight;
+          if (!maxDim || (w <= maxDim && h <= maxDim && !useJpeg)) { resolve({ dataUrl, w, h }); return; }
+          const ratio = maxDim ? Math.min(1, maxDim / Math.max(w, h)) : 1;
+          const nw = Math.max(1, Math.round(w * ratio)), nh = Math.max(1, Math.round(h * ratio));
+          const c = document.createElement('canvas'); c.width = nw; c.height = nh;
+          c.getContext('2d').drawImage(img, 0, 0, nw, nh);
+          resolve({ dataUrl: c.toDataURL(useJpeg ? 'image/jpeg' : 'image/png', useJpeg ? 0.78 : undefined), w: nw, h: nh });
+        };
+        img.onerror = () => resolve({ dataUrl, w: 0, h: 0 });
+        img.src = dataUrl;
+      });
+    }
+
+    async function runSb3Optimizer() {
+      const mode = document.querySelector('input[name="optMode"]:checked')?.value || 'quality';
+      const maxDim = mode === 'size' ? 220 : (mode === 'balanced' ? 360 : 0);
+      const useJpeg = mode === 'size';
+      let beforeBytes = 0, afterBytes = 0, dedupCount = 0, prunedKf = 0;
+
+      const urlCache = new Map();
+      for (const obj of state.objects) {
+        if (Array.isArray(obj.keyframes)) {
+          const before = obj.keyframes.length;
+          obj.keyframes = obj.keyframes.filter(k => k && Number.isFinite(Number(k.frame)) && k.frame > obj.startFrame && k.frame < obj.endFrame);
+          prunedKf += (before - obj.keyframes.length);
+        }
+        if (obj.type === 'image' && obj.imageDataUrl) {
+          beforeBytes += obj.imageDataUrl.length * 0.75;
+          if (urlCache.has(obj.imageDataUrl)) {
+            const cached = urlCache.get(obj.imageDataUrl);
+            obj.imageDataUrl = cached.dataUrl;
+            if (useJpeg) obj.imageMime = 'image/jpeg';
+            dedupCount++;
+          } else {
+            const res = await resizeImageDataUrl(obj.imageDataUrl, maxDim, useJpeg);
+            urlCache.set(obj.imageDataUrl, res);
+            obj.imageDataUrl = res.dataUrl;
+            if (useJpeg) obj.imageMime = 'image/jpeg';
+          }
+          afterBytes += obj.imageDataUrl.length * 0.75;
+        }
+      }
+      const box = document.getElementById('optResultBox');
+      box.classList.remove('hidden');
+      const savedPct = beforeBytes > 0 ? Math.max(0, Math.round((1 - afterBytes / beforeBytes) * 100)) : 0;
+      box.textContent = `完了 [${mode}]: 画像 ${(beforeBytes/1024).toFixed(1)}KB → ${(afterBytes/1024).toFixed(1)}KB (-${savedPct}%) / 重複統合 ${dedupCount}件 / 不要◆整理 ${prunedKf}件`;
+      renderAll();
+      showToast('軽量化が完了しました');
+    }
+
+    document.getElementById('btnOpenOptimizer').addEventListener('click', () => {
+      document.getElementById('optResultBox').classList.add('hidden');
+      const m = document.getElementById('optimizerModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    });
+    document.getElementById('btnCloseOptimizerModal').addEventListener('click', () => {
+      const m = document.getElementById('optimizerModal'); m.classList.add('hidden'); m.classList.remove('flex');
+    });
+    document.getElementById('btnRunOptimizer').addEventListener('click', runSb3Optimizer);
+    document.getElementById('btnOptAndExport').addEventListener('click', async () => {
+      await runSb3Optimizer();
+      const m = document.getElementById('optimizerModal'); m.classList.add('hidden'); m.classList.remove('flex');
+      await exportToSb3();
+    });
+
     // Initialize
     populateEasingSelect();
     syncCameraInputs();
@@ -2805,3 +3209,12 @@ PVStudio.showToast('サンプルスクリプト「ふわふわ」を登録しま
   </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+<!-- Hi! -->
